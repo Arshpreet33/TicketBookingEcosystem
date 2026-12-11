@@ -1,0 +1,76 @@
+# Ticket Booking Ecosystem
+
+A system-design learning project exploring how independent theatres and future booking websites can work together. The aim is to build the system incrementally and practice handling real-world problems such as seat contention, retries, authentication, and failures.
+
+This repository currently contains planning and placeholders only. **There are no APIs, databases, or runnable infrastructure yet.**
+
+## Planned structure
+
+```text
+ticket-booking-ecosystem/
+|-- docs/
+|   `-- adr/                    # Future architecture decision records
+|-- infrastructure/             # Future local infrastructure
+|-- services/
+|   |-- theatre-alpha-api/      # Future .NET API + PostgreSQL + OAuth/OIDC
+|   |-- theatre-beta-api/       # Future .NET API + SQL Server + JWT
+|   `-- booking-aggregator/     # Future central API
+`-- clients/
+    |-- web-portal-one/         # Future React app
+    `-- web-portal-two/         # Future React app
+```
+
+Each theatre will own its own database and booking decisions. The aggregator will eventually integrate with the theatres rather than directly share their databases. The theatre APIs should start lightweight, using feature folders or a simple service layer; extra layers and libraries should be added only when useful.
+
+OAuth 2.0 is an authorization framework, while JWT is a token format. Alpha's OAuth provider may also issue JWTs; Beta is intended to explore symmetric JWT validation. A development-only token issuer is not a production identity provider.
+
+## Development roadmap
+
+1. Define the first theatre's domain and API contract, then build Alpha with PostgreSQL.
+2. Add screens, seats, movies, and showtimes, including repeatable sample data.
+3. Implement temporary holds and reservation confirmation. Test that concurrent requests cannot reserve the same seat for the same showtime.
+4. Add machine-to-machine authentication and a simulated payment flow with idempotent retries. Do not collect real card data.
+5. Build Beta independently with SQL Server and JWT validation, then test the same essential booking behaviors.
+6. Add the aggregator to search theatres and route bookings. Explore timeouts, retries, and partial failures.
+7. Add React clients and further scenarios as the system evolves. Introduce infrastructure such as Redis or messaging only when a scenario needs it.
+
+These are learning milestones, not a promise that every future component needs the same architecture.
+
+## Example seed schedule
+
+The following is a **design example**, not existing seed data. Both theatres show the same five fictional movies on one theatre-local day. Each has a 15-minute minimum screen turnover between shows. Pick a seed date and configure the theatre's time zone when implementing seeding; convert local showtimes to UTC for storage and API responses.
+
+| Code | Movie | Runtime |
+|---|---|---:|
+| A | The Last Lantern | 90 minutes |
+| B | River Run | 100 minutes |
+| C | Beyond the Pines | 110 minutes |
+| D | Night Signal | 120 minutes |
+| E | Paper Skies | 105 minutes |
+
+Each entry is a local start time followed by its movie code. All example showings finish on the same local day.
+
+### Theatre Alpha: 3 screens, 20 showtimes
+
+| Screen | Showtimes |
+|---|---|
+| 1 | 08:00 A, 10:15 B, 12:30 C, 14:45 A, 17:00 D, 19:15 A, 21:30 B |
+| 2 | 08:10 C, 10:25 A, 12:40 B, 14:55 D, 17:10 A, 19:25 C, 21:40 B |
+| 3 | 08:20 E, 10:35 B, 12:50 C, 15:05 A, 17:20 D, 19:35 E |
+
+Movie occurrences: A = 6, B = 5, C = 4, D = 3, E = 2.
+
+### Theatre Beta: 4 screens, 22 showtimes
+
+| Screen | Showtimes |
+|---|---|
+| 1 | 08:00 B, 10:15 C, 12:30 D, 14:45 A, 17:00 B, 19:15 D |
+| 2 | 08:10 C, 10:25 D, 12:40 B, 14:55 A, 17:10 C, 19:25 B |
+| 3 | 08:20 D, 10:35 C, 12:50 A, 15:05 B, 17:20 D |
+| 4 | 08:30 B, 10:45 D, 13:00 C, 15:15 A, 17:30 E |
+
+Movie occurrences: A = 4, B = 6, C = 5, D = 6, E = 1.
+
+## Security and local configuration
+
+Do not commit passwords, tokens, connection-string credentials, or signing keys. Use environment variables or an appropriate local secret store. The `.gitignore` covers common local secret files, but it cannot detect every secret; review changes before committing.
