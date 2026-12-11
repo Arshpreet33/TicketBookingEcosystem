@@ -1,0 +1,79 @@
+# Theatre Beta API
+
+A lightweight .NET 10 API with its own SQL Server database and symmetric HS256 JWT bearer authentication. Beta intentionally calls showtimes **screenings** and bookings **ticket orders**, with different routes and response shapes from Alpha.
+
+The initial flow confirms orders immediately. Holds, cancellations, payments, idempotency, and advanced concurrency workflows are future work. A SQL Server unique index prevents the same screening seat from being sold twice.
+
+## Local setup
+
+Prerequisites: a .NET SDK supporting .NET 10, SQL Server Express, and a Windows account with permission to create or use the database. Run these commands in PowerShell from this directory.
+
+1. Configure the database connection. Replace `.\SQLEXPRESS` if your instance is different:
+
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:Theatre" "Server=.\SQLEXPRESS;Database=theatre_beta;Integrated Security=True;TrustServerCertificate=True" --project .\TheatreBeta.Api
+   ```
+
+   `TrustServerCertificate=True` is for local development with an untrusted SQL Server certificate; use a trusted certificate for production.
+2. Generate an independent random signing key and configure a machine client:
+
+   ```powershell
+   $bytes = New-Object byte[] 32
+   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+   try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+   dotnet user-secrets set "JwtSettings:SigningKey" ([Convert]::ToBase64String($bytes)) --project .\TheatreBeta.Api
+   dotnet user-secrets set "ApiClients:0:ClientId" "local-test-client" --project .\TheatreBeta.Api
+   ```
+
+   Set a strong, unique client secret without placing it in shell command history:
+
+   ```powershell
+   $secureSecret = Read-Host "Enter a client secret" -AsSecureString
+   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureSecret)
+   try {
+       $clientSecret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+       dotnet user-secrets set "ApiClients:0:ClientSecret" $clientSecret --project .\TheatreBeta.Api
+   } finally {
+       [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+       Remove-Variable clientSecret -ErrorAction SilentlyContinue
+   }
+   ```
+
+   User Secrets are stored outside Git but **are not encrypted**. Other local processes may be able to inspect process arguments. Never commit or share the signing key, client secret, or token. Do not reuse the example client ID with a weak secret.
+3. Restore the EF tool and apply the migration:
+
+   ```powershell
+   dotnet tool restore
+   dotnet ef database update --project .\TheatreBeta.Api
+   ```
+
+   EF can create `theatre_beta` if your account has permission; otherwise create an empty database with SSMS and grant your account access first. Check the command ends with `Done.`.
+4. Seed one future local date, then run the API:
+
+   ```powershell
+   dotnet run --project .\TheatreBeta.Api -- --seed 2027-01-15
+   dotnet run --project .\TheatreBeta.Api --launch-profile https
+   ```
+
+   Choose a future date instead of the example. Seeding is repeatable and creates four screens, 50 seats per screen, five movies, and 22 screenings in the `America/Edmonton` time zone. Conflicting or overlapping screenings are rejected.
+
+## Swagger and tokens
+
+Open `https://localhost:7099/swagger`. If needed, trust the development certificate with `dotnet dev-certs https --trust`.
+
+1. Expand the API group and execute `POST /auth/token` with the configured `clientId` and `clientSecret`.
+2. Copy `accessToken` from the **Server response** and paste it into **Authorize** without the word `Bearer`.
+3. Execute `GET /api/screenings`, then `GET /api/screenings/{id}/availability`.
+4. Use returned IDs in `POST /api/ticket-orders`; retrieve the result with `GET /api/ticket-orders/{id}`.
+
+The token issuer and Swagger UI are available **only in development**. The issuer additionally requires HTTPS and a loopback request to `localhost`; cross-origin browser requests are rejected. It is for a trusted local machine, not a production identity provider. Browser tools and local clients may retain credentials and tokens; don't expose the development server to a network.
+
+`JwtSettings` in `appsettings.json` supplies the non-secret issuer, audience, and token lifetime. The signing key comes from User Secrets or environment configuration. Tokens are validated for HS256 signature, issuer, audience, and expiry. Production needs an independently operated trusted issuer and securely managed shared signing key.
+
+The `.http` file also demonstrates each endpoint using VS Code REST Client. It reads `BETA_CLIENT_ID` and `BETA_CLIENT_SECRET` from the VS Code process environment; its request history may retain secrets.
+
+## Tests
+
+```powershell
+dotnet test .\TheatreBeta.Api.Tests\TheatreBeta.Api.Tests.csproj
+```

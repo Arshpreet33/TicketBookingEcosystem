@@ -2,7 +2,7 @@
 
 ## Current Scope
 
-This is a system-design learning project. The initial implementation consists of two independent .NET Web APIs, each with its own database. Theatre Alpha is in progress; the other projects are placeholders. Do not generate frontend code, gateways, message brokers, or an aggregator unless requested.
+This is a system-design learning project. The initial implementation consists of two independent .NET Web APIs, each with its own database. The aggregator and clients are placeholders. Do not generate frontend code, gateways, message brokers, or an aggregator unless requested.
 
 ## Planned Repository Structure
 

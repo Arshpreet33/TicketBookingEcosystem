@@ -2,7 +2,7 @@
 
 A system-design learning project exploring how independent theatres and future booking websites can work together. The aim is to build the system incrementally and practice handling real-world problems such as seat contention, retries, authentication, and failures.
 
-The first service, Theatre Alpha, is being built as a .NET API using PostgreSQL and Auth0. See its [setup and API instructions](services/theatre-alpha-api/README.md). The other services and clients are placeholders.
+Theatre Alpha uses PostgreSQL and Auth0; Theatre Beta uses SQL Server and symmetric JWT validation. See their setup guides: [Alpha](services/theatre-alpha-api/README.md) and [Beta](services/theatre-beta-api/README.md). The aggregator and clients are placeholders.
 
 ## Planned structure
 
@@ -13,7 +13,7 @@ ticket-booking-ecosystem/
 |-- infrastructure/             # Future local infrastructure
 |-- services/
 |   |-- theatre-alpha-api/      # .NET API + PostgreSQL + OAuth/OIDC
-|   |-- theatre-beta-api/       # Future .NET API + SQL Server + JWT
+|   |-- theatre-beta-api/       # .NET API + SQL Server + JWT
 |   `-- booking-aggregator/     # Future central API
 `-- clients/
     |-- web-portal-one/         # Future React app

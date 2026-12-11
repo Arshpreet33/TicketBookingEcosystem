@@ -1,0 +1,37 @@
+@baseUrl = https://localhost:7099
+@screeningId = 1
+@seatId = 1
+@orderId = 1
+
+### Development-only issuer. Values come from the VS Code process environment.
+### REST Client request history can retain credentials and tokens.
+# @name token
+POST {{baseUrl}}/auth/token
+Content-Type: application/json
+
+{
+  "clientId": "{{$processEnv BETA_CLIENT_ID}}",
+  "clientSecret": "{{$processEnv BETA_CLIENT_SECRET}}"
+}
+
+### List screenings
+GET {{baseUrl}}/api/screenings
+Authorization: Bearer {{token.response.body.accessToken}}
+
+### Check a screening's seats
+GET {{baseUrl}}/api/screenings/{{screeningId}}/availability
+Authorization: Bearer {{token.response.body.accessToken}}
+
+### Create an order using IDs from the preceding responses
+POST {{baseUrl}}/api/ticket-orders
+Authorization: Bearer {{token.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "screeningId": {{screeningId}},
+  "seatIds": [{{seatId}}]
+}
+
+### Get an order for the same client
+GET {{baseUrl}}/api/ticket-orders/{{orderId}}
+Authorization: Bearer {{token.response.body.accessToken}}
