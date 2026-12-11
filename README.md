@@ -2,7 +2,7 @@
 
 A system-design learning project exploring how independent theatres and future booking websites can work together. The aim is to build the system incrementally and practice handling real-world problems such as seat contention, retries, authentication, and failures.
 
-This repository currently contains planning and placeholders only. **There are no APIs, databases, or runnable infrastructure yet.**
+The first service, Theatre Alpha, is being built as a .NET API using PostgreSQL and Auth0. See its [setup and API instructions](services/theatre-alpha-api/README.md). The other services and clients are placeholders.
 
 ## Planned structure
 
@@ -12,7 +12,7 @@ ticket-booking-ecosystem/
 |   `-- adr/                    # Future architecture decision records
 |-- infrastructure/             # Future local infrastructure
 |-- services/
-|   |-- theatre-alpha-api/      # Future .NET API + PostgreSQL + OAuth/OIDC
+|   |-- theatre-alpha-api/      # .NET API + PostgreSQL + OAuth/OIDC
 |   |-- theatre-beta-api/       # Future .NET API + SQL Server + JWT
 |   `-- booking-aggregator/     # Future central API
 `-- clients/
@@ -28,7 +28,7 @@ OAuth 2.0 is an authorization framework, while JWT is a token format. Alpha's OA
 
 1. Define the first theatre's domain and API contract, then build Alpha with PostgreSQL.
 2. Add screens, seats, movies, and showtimes, including repeatable sample data.
-3. Implement temporary holds and reservation confirmation. Test that concurrent requests cannot reserve the same seat for the same showtime.
+3. Start with basic confirmed bookings, then introduce temporary holds and reservation confirmation. Test that concurrent requests cannot reserve the same seat for the same showtime.
 4. Add machine-to-machine authentication and a simulated payment flow with idempotent retries. Do not collect real card data.
 5. Build Beta independently with SQL Server and JWT validation, then test the same essential booking behaviors.
 6. Add the aggregator to search theatres and route bookings. Explore timeouts, retries, and partial failures.

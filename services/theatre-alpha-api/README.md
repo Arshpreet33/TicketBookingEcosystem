@@ -1,0 +1,77 @@
+# Theatre Alpha API
+
+A lightweight .NET 10 API backed by its own PostgreSQL database. The API validates Auth0 access tokens; it does not issue them. A development-only helper can request a token from Auth0 using credentials stored locally.
+
+## What works
+
+- List showtimes and seats, and create and retrieve basic confirmed bookings.
+- A PostgreSQL unique index prevents the same seat from being booked twice for one showtime.
+- Seed 3 screens with 50 seats each and 20 showtimes for a chosen day in `America/Edmonton`. Running the seed again for the same date does not duplicate its data.
+
+Bookings are immediately confirmed. Temporary holds, cancellation, payments, idempotency, and advanced concurrency workflows are future work. The sample is for learning, not production use.
+
+## Local setup
+
+Prerequisites: a .NET SDK that supports .NET 10, a PostgreSQL server and an empty database, and an Auth0 tenant. Run the following from this directory in PowerShell.
+
+1. In Auth0, create an **API** with an identifier (the audience), create a **Machine to Machine Application**, and authorize that application for the API. Record the tenant domain, audience, client ID, and client secret locally. Configure the API to issue signed JWT access tokens.
+2. Set the API configuration using .NET user secrets. Replace the placeholders locally; never commit them or share them in chat. Shell history may retain commands containing secrets.
+
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:Theatre" "Host=localhost;Database=theatre_alpha;Username=YOUR_USER;Password=YOUR_PASSWORD" --project .\TheatreAlpha.Api
+   dotnet user-secrets set "Auth0:Authority" "https://YOUR_AUTH0_DOMAIN/" --project .\TheatreAlpha.Api
+   dotnet user-secrets set "Auth0:Audience" "YOUR_API_IDENTIFIER" --project .\TheatreAlpha.Api
+   ```
+
+   The database must already exist and the configured PostgreSQL user needs permission to apply migrations. Token validation does not require the Auth0 client ID or secret.
+3. Restore the local EF tool, apply the migration, and seed a future local date:
+
+   ```powershell
+   dotnet tool restore
+   dotnet ef database update --project .\TheatreAlpha.Api
+   dotnet run --project .\TheatreAlpha.Api -- --seed 2027-01-15
+   ```
+
+   The date above is an example; choose a future date. The migration command uses the project's user secrets. Seeding refuses conflicting or overlapping existing shows rather than overwriting them.
+4. Start the API:
+
+   ```powershell
+   dotnet run --project .\TheatreAlpha.Api --launch-profile https
+   ```
+
+   If necessary, trust the local development certificate with `dotnet dev-certs https --trust`.
+
+## Try the API
+
+### Swagger UI
+
+For the development-only token helper, add two more user secrets from this directory. Use the client ID and secret of the Auth0 Machine to Machine application authorized for your API. Commands containing secrets may remain in shell history.
+
+```powershell
+dotnet user-secrets set "Auth0:ClientId" "YOUR_CLIENT_ID" --project .\TheatreAlpha.Api
+dotnet user-secrets set "Auth0:ClientSecret" "YOUR_CLIENT_SECRET" --project .\TheatreAlpha.Api
+```
+
+User Secrets are stored outside the repository but are **not encrypted**. Never commit or share the credentials or access token.
+
+1. Apply the migration and seed a future date as described above; start the API with the `https` launch profile.
+2. Open `https://localhost:7160/swagger` in your browser. The helper requires this HTTPS localhost origin; it is unavailable in production.
+3. Expand `POST /dev/auth0/token`, select **Try it out**, then **Execute**. Copy `access_token` from the response.
+4. Select **Authorize**, paste the token without `Bearer`, and select **Authorize** again. The UI sends it with subsequent `/api` requests.
+5. Try `GET /api/showtimes`, then `GET /api/showtimes/{id}/seats`. Use returned IDs with `POST /api/bookings`.
+
+The helper is for a trusted local development machine only: other local processes can call local endpoints, and the token is visible in the browser response. It rejects non-loopback, non-HTTPS, and cross-origin requests, but is not a production security boundary. Do not expose the development server to a network or use production credentials.
+
+### REST Client
+
+Alternatively, use the VS Code REST Client extension with `TheatreAlpha.Api\TheatreAlpha.Api.http`. Set `AUTH0_DOMAIN` (hostname only), `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, and `AUTH0_AUDIENCE` in the **VS Code process environment**, then send the token request followed by the API requests. Restart VS Code from an environment containing those variables if needed. The audience must match `Auth0:Audience`.
+
+The REST Client extension can retain requests in its local history, including credentials and tokens; clear its history after testing and do not share request or response logs. Alternatively, obtain a token with another trusted local client and send it as a bearer token. Do not send secrets to this repository or Copilot.
+
+`GET /api/showtimes` lists showtimes, `GET /api/showtimes/{id}/seats` shows availability, `POST /api/bookings` books selected seats, and `GET /api/bookings/{id}` retrieves a booking made by the same machine client. Seat IDs must belong to the showtime's screen. Use IDs returned by the API rather than assuming the examples in the HTTP file.
+
+## Tests
+
+```powershell
+dotnet test .\TheatreAlpha.Api.Tests
+```

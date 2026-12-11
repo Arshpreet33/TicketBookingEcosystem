@@ -1,0 +1,40 @@
+# VS Code REST Client extension. Values come from the VS Code process environment.
+# Do not put credentials in this file. Request history may retain secrets and tokens.
+@baseUrl = https://localhost:7160
+@showtimeId = 1
+@seatId = 1
+@bookingId = 1
+
+### Request a machine-to-machine access token from Auth0.
+# @name getToken
+POST https://{{$processEnv AUTH0_DOMAIN}}/oauth/token
+Content-Type: application/json
+
+{
+  "client_id": "{{$processEnv AUTH0_CLIENT_ID}}",
+  "client_secret": "{{$processEnv AUTH0_CLIENT_SECRET}}",
+  "audience": "{{$processEnv AUTH0_AUDIENCE}}",
+  "grant_type": "client_credentials"
+}
+
+### List showtimes
+GET {{baseUrl}}/api/showtimes
+Authorization: Bearer {{getToken.response.body.access_token}}
+
+### List seats
+GET {{baseUrl}}/api/showtimes/{{showtimeId}}/seats
+Authorization: Bearer {{getToken.response.body.access_token}}
+
+### Book a seat (choose IDs from the responses above)
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{getToken.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "showtimeId": {{showtimeId}},
+  "seatIds": [{{seatId}}]
+}
+
+### Retrieve a booking
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Authorization: Bearer {{getToken.response.body.access_token}}
