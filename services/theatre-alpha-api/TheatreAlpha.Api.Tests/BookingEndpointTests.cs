@@ -44,6 +44,17 @@ public class BookingEndpointTests : IClassFixture<AlphaApiFactory>
         var response = await client.PostAsJsonAsync("/api/bookings", new { showtimeId = 1, seatIds = new[] { 1 } });
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    [Theory]
+    [InlineData("?page=0")]
+    [InlineData("?pageSize=501")]
+    [InlineData("?page=2147483647&pageSize=500")]
+    [InlineData("?date=9999-12-31")]
+    public async Task Invalid_pagination_is_rejected(string query)
+    {
+        client.DefaultRequestHeaders.Add("X-Test-Client", "test-client");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/showtimes" + query)).StatusCode);
+    }
 }
 
 public class AlphaApiFactory : WebApplicationFactory<Program>

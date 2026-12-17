@@ -55,7 +55,7 @@ Prerequisites: a .NET SDK supporting .NET 10, SQL Server Express, and a Windows 
    dotnet run --project .\TheatreBeta.Api --launch-profile https
    ```
 
-   Choose a future date instead of the example. Seeding is repeatable and creates four screens, 50 seats per screen, five movies, and 22 screenings in the `America/Edmonton` time zone. Conflicting or overlapping screenings are rejected.
+   Choose a future date instead of the example. This is the original **small** seed (four screens and 22 screenings). For the large dataset, skip that command and use the [bulk seeder](../../tools/TheatreDataSeeder/README.md) against an empty migrated database instead.
 
 ## Swagger and tokens
 
@@ -65,6 +65,8 @@ Open `https://localhost:7099/swagger`. If needed, trust the development certific
 2. Copy `accessToken` from the **Server response** and paste it into **Authorize** without the word `Bearer`.
 3. Execute `GET /api/screenings`, then `GET /api/screenings/{id}/availability`.
 4. Use returned IDs in `POST /api/ticket-orders`; retrieve the result with `GET /api/ticket-orders/{id}`.
+
+Screening listings return 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
 
 The token issuer and Swagger UI are available **only in development**. The issuer additionally requires HTTPS and a loopback request to `localhost`; cross-origin browser requests are rejected. It is for a trusted local machine, not a production identity provider. Browser tools and local clients may retain credentials and tokens; don't expose the development server to a network.
 

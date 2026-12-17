@@ -24,7 +24,7 @@ public static class BookingEndpoints
             var count = await db.Seats.CountAsync(s => s.ScreenId == showtime.ScreenId && request.SeatIds.Contains(s.Id), ct);
             if (count != request.SeatIds.Length) return Results.BadRequest("All seats must belong to the showtime's screen.");
 
-            var booking = new Booking { ShowtimeId = showtime.Id, ClientId = clientId, CreatedAtUtc = DateTime.UtcNow };
+            var booking = new Booking { ShowtimeId = showtime.Id, ClientId = clientId, CreatedAtUtc = DateTime.UtcNow, Status = "Confirmed" };
             foreach (var seatId in request.SeatIds)
                 booking.Seats.Add(new BookingSeat { ShowtimeId = showtime.Id, SeatId = seatId });
             db.Bookings.Add(booking);

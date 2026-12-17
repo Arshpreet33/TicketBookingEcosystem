@@ -11,6 +11,8 @@ ticket-booking-ecosystem/
 |-- docs/
 |   `-- adr/                    # Future architecture decision records
 |-- infrastructure/             # Future local infrastructure
+|-- tools/
+|   `-- TheatreDataSeeder/      # Deterministic local bulk data generator
 |-- services/
 |   |-- theatre-alpha-api/      # .NET API + PostgreSQL + OAuth/OIDC
 |   |-- theatre-beta-api/       # .NET API + SQL Server + JWT
@@ -36,9 +38,15 @@ OAuth 2.0 is an authorization framework, while JWT is a token format. Alpha's OA
 
 These are learning milestones, not a promise that every future component needs the same architecture.
 
-## Example seed schedule
+## Large local dataset
 
-The following is a **design example**, not existing seed data. Both theatres show the same five fictional movies on one theatre-local day. Each has a 15-minute minimum screen turnover between shows. Pick a seed date and configure the theatre's time zone when implementing seeding; convert local showtimes to UTC for storage and API responses.
+The [bulk seeder](tools/TheatreDataSeeder/README.md) creates 200 screens, 2,000 movies and 2,000 showtimes per day **in each database**. It covers the previous five calendar years through 30 days ahead, inclusive, in Alberta time. The theatres share 1,900 fictional movies and each has 100 exclusives. Data is generated locally and is not committed to Git.
+
+The listing endpoints now return 100 results by default; use `date` (Alberta-local `yyyy-MM-dd`), `page` (1-based), and `pageSize` (1–500) to browse the dataset. This changes unfiltered listing behavior from returning all rows.
+
+## Original small schedule example
+
+The following is the original small **design example**, not the large dataset. Both theatres show the same five fictional movies on one theatre-local day with a 15-minute minimum screen turnover.
 
 | Code | Movie | Runtime |
 |---|---|---:|

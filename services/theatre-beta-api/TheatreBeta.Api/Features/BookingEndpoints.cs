@@ -4,8 +4,16 @@ public static class BookingEndpoints
 {
     public static void MapBookingEndpoints(this RouteGroupBuilder api)
     {
-        api.MapGet("/screenings", async (IBookingService service, CancellationToken ct) =>
-            TypedResults.Ok(await service.GetScreeningsAsync(ct)))
+        api.MapGet("/screenings", async (DateOnly? date, int? page, int? pageSize, IBookingService service, CancellationToken ct) =>
+        {
+            var actualPage = page ?? 1;
+            var size = pageSize ?? 100;
+            if (actualPage < 1 || size is < 1 or > 500 || (long)(actualPage - 1) * size > int.MaxValue)
+                return Results.BadRequest("Page must be positive and pageSize must be between 1 and 500.");
+            if (date == DateOnly.MaxValue)
+                return Results.BadRequest("The requested date is out of range.");
+            return Results.Ok(await service.GetScreeningsAsync(date, actualPage, size, ct));
+        })
             .WithSummary("List movie screenings");
 
         api.MapGet("/screenings/{id:int}/availability", async (int id, IBookingService service, CancellationToken ct) =>

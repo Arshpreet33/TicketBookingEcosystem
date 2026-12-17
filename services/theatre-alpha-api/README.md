@@ -6,7 +6,7 @@ A lightweight .NET 10 API backed by its own PostgreSQL database. The API validat
 
 - List showtimes and seats, and create and retrieve basic confirmed bookings.
 - A PostgreSQL unique index prevents the same seat from being booked twice for one showtime.
-- Seed 3 screens with 50 seats each and 20 showtimes for a chosen day in `America/Edmonton`. Running the seed again for the same date does not duplicate its data.
+- The optional original small seeder creates 3 screens and 20 showtimes for one day. For the larger historical dataset, use the [bulk seeder](../../tools/TheatreDataSeeder/README.md) with an empty migrated database.
 
 Bookings are immediately confirmed. Temporary holds, cancellation, payments, idempotency, and advanced concurrency workflows are future work. The sample is for learning, not production use.
 
@@ -32,7 +32,7 @@ Prerequisites: a .NET SDK that supports .NET 10, a PostgreSQL server and an empt
    dotnet run --project .\TheatreAlpha.Api -- --seed 2027-01-15
    ```
 
-   The date above is an example; choose a future date. The migration command uses the project's user secrets. Seeding refuses conflicting or overlapping existing shows rather than overwriting them.
+   The date above is an example for the **small** seed; choose a future date. For the large dataset, skip that seed command and follow the [bulk seeder instructions](../../tools/TheatreDataSeeder/README.md) instead. The bulk seeder requires an empty migrated database.
 4. Start the API:
 
    ```powershell
@@ -69,6 +69,8 @@ Alternatively, use the VS Code REST Client extension with `TheatreAlpha.Api\Thea
 The REST Client extension can retain requests in its local history, including credentials and tokens; clear its history after testing and do not share request or response logs. Alternatively, obtain a token with another trusted local client and send it as a bearer token. Do not send secrets to this repository or Copilot.
 
 `GET /api/showtimes` lists showtimes, `GET /api/showtimes/{id}/seats` shows availability, `POST /api/bookings` books selected seats, and `GET /api/bookings/{id}` retrieves a booking made by the same machine client. Seat IDs must belong to the showtime's screen. Use IDs returned by the API rather than assuming the examples in the HTTP file.
+
+The showtimes endpoint returns 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
 
 ## Tests
 

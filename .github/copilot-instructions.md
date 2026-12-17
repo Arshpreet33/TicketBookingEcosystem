@@ -28,7 +28,7 @@ This is a system-design learning project. The initial implementation consists of
 
 ## Domain, Inventory & Seed Requirements
 
-- Alpha has 3 screens and 20 showtimes in one day. Beta has 4 screens and 22 showtimes in one day. Both show the same 5 movies with different frequencies. See the README for an illustrative schedule.
+- The large seed dataset has 200 screens, 2,000 movies and 2,000 daily showtimes per theatre over five years of history and the next 30 days. Each catalogue has 100 exclusive movies. See the seed tool for details.
 - Model theatres, screens, showtimes, seats, reservations, and eventually payments as needed. Seat labels such as `A1` are unique within a screen.
 - A reservation may be held temporarily, confirmed, cancelled, or expired. Expired holds must not prevent a new hold.
 - Enforce seat exclusivity for each showtime in the database, including under concurrent requests. If using a filtered unique index for active holds, transition expired holds out of the indexed active state safely in the same transactional workflow; an index predicate alone does not expire them.

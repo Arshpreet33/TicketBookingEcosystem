@@ -75,6 +75,22 @@ public class AuthenticationTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/screenings")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("?page=0")]
+    [InlineData("?pageSize=501")]
+    [InlineData("?page=2147483647&pageSize=500")]
+    [InlineData("?date=9999-12-31")]
+    public async Task Invalid_pagination_is_rejected(string query)
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var response = await client.PostAsJsonAsync("/auth/token", new TokenRequest("test-client", "test-client-secret"));
+        var token = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        Assert.NotNull(token);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/screenings" + query)).StatusCode);
+    }
+
     [Fact]
     public async Task Incorrect_client_credentials_are_rejected()
     {
@@ -147,7 +163,7 @@ public class AuthenticationTests
 
     private sealed class FakeBookingService : IBookingService
     {
-        public Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(CancellationToken ct) =>
+        public Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(DateOnly? date, int page, int pageSize, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ScreeningResponse>>([]);
         public Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(int screeningId, CancellationToken ct) =>
             throw new NotImplementedException();

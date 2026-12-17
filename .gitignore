@@ -20,6 +20,14 @@ secrets.json
 *.pfx
 *.p12
 
+# Database files and backups belong outside the repository
+*.mdf
+*.ndf
+*.ldf
+*.bak
+*.backup
+*.dump
+
 # Operating system files
 Thumbs.db
 Desktop.ini

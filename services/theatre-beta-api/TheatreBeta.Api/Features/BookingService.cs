@@ -6,7 +6,7 @@ namespace TheatreBeta.Api.Features;
 
 public interface IBookingService
 {
-    Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(CancellationToken ct);
+    Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(DateOnly? date, int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(int screeningId, CancellationToken ct);
     Task<CreateOrderResult> CreateOrderAsync(int screeningId, int[] seatIds, string clientId, CancellationToken ct);
     Task<OrderResponse?> GetOrderAsync(int id, string clientId, CancellationToken ct);
@@ -14,10 +14,20 @@ public interface IBookingService
 
 public sealed class BookingService(TheatreDbContext db) : IBookingService
 {
-    public async Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(CancellationToken ct) =>
-        await db.Screenings.AsNoTracking().OrderBy(s => s.StartsAtUtc)
+    public async Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(DateOnly? date, int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.Screenings.AsNoTracking();
+        if (date.HasValue)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Edmonton");
+            var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(date.Value.ToDateTime(TimeOnly.MinValue), zone));
+            var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(date.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), zone));
+            query = query.Where(s => s.StartsAtUtc >= start && s.StartsAtUtc < end);
+        }
+        return await query.OrderBy(s => s.StartsAtUtc).ThenBy(s => s.Id).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(s => new ScreeningResponse(s.Id, s.Movie.Title, s.Movie.RuntimeMinutes,
                 s.Screen.Name, s.StartsAtUtc)).ToListAsync(ct);
+    }
 
     public async Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(int screeningId, CancellationToken ct)
     {
@@ -36,7 +46,7 @@ public sealed class BookingService(TheatreDbContext db) : IBookingService
         if (screening.StartsAtUtc <= DateTimeOffset.UtcNow) return new(CreateOrderStatus.Started);
         if (await db.Seats.CountAsync(s => s.ScreenId == screening.ScreenId && seatIds.Contains(s.Id), ct) != seatIds.Length)
             return new(CreateOrderStatus.InvalidSeats);
-        var order = new TicketOrder { ScreeningId = screeningId, ClientId = clientId, CreatedAtUtc = DateTimeOffset.UtcNow };
+        var order = new TicketOrder { ScreeningId = screeningId, ClientId = clientId, CreatedAtUtc = DateTimeOffset.UtcNow, Status = "Confirmed" };
         foreach (var seatId in seatIds)
             order.Seats.Add(new TicketSeat { ScreeningId = screeningId, SeatId = seatId });
         db.TicketOrders.Add(order);

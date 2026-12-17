@@ -66,7 +66,7 @@ public static class SeedData
                 {
                     var label = $"{row}{seat}";
                     if (!labels.Contains(label))
-                        db.Seats.Add(new Seat { ScreenId = screen.Id, Label = label });
+                        db.Seats.Add(new Seat { ScreenId = screen.Id, Label = label, Row = row.ToString(), Number = seat });
                 }
         }
         var screenIds = screens.Select(screen => screen.Id).ToArray();
@@ -87,7 +87,8 @@ public static class SeedData
                 utc < s.StartsAtUtc.AddMinutes(s.Movie.RuntimeMinutes + 15) && s.StartsAtUtc < endWithTurnover))
                 throw new InvalidOperationException($"Overlapping screening on {screen.Name} at {local}.");
             var screening = new Screening { ScreenId = screen.Id, MovieId = movies[movieIndex].Id,
-                Movie = movies[movieIndex], StartsAtUtc = utc };
+                Movie = movies[movieIndex], StartsAtUtc = utc, EndsAtUtc = utc.AddMinutes(movies[movieIndex].RuntimeMinutes),
+                Status = "Scheduled" };
             db.Screenings.Add(screening);
             existingShows.Add(screening);
         }
