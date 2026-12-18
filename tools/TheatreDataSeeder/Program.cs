@@ -5,20 +5,21 @@ using Npgsql;
 using NpgsqlTypes;
 using NUlid;
 
-if (args.Length == 2 && args[0] == "beta" && args[1] == "--backfill-public-ids")
+if (args.Length == 2 && args[0] == "beta" &&
+    (args[1] == "--backfill-public-ids" || args[1] == "--backfill-catalog-public-ids"))
 {
     var backfillConnectionString = Environment.GetEnvironmentVariable("THEATRE_SEED_CONNECTION");
     if (string.IsNullOrWhiteSpace(backfillConnectionString))
         throw new InvalidOperationException("Set THEATRE_SEED_CONNECTION to the Beta database connection string.");
     await using var backfillConnection = new SqlConnection(backfillConnectionString);
     await backfillConnection.OpenAsync();
-    await BetaPublicIdBackfill.RunAsync(backfillConnection);
+    await BetaPublicIdBackfill.RunAsync(backfillConnection, args[1] == "--backfill-catalog-public-ids");
     return;
 }
 
 if ((args.Length != 2 && args.Length != 4) || (args[0] != "alpha" && args[0] != "beta") ||
     !DateOnly.TryParseExact(args[1], "yyyy-MM-dd", out var asOf))
-    throw new ArgumentException("Usage: TheatreDataSeeder <alpha|beta> <as-of yyyy-MM-dd> [<start yyyy-MM-dd> <end yyyy-MM-dd>]. Set THEATRE_SEED_CONNECTION.");
+    throw new ArgumentException("Usage: TheatreDataSeeder <alpha|beta> <as-of yyyy-MM-dd> [<start yyyy-MM-dd> <end yyyy-MM-dd>], or TheatreDataSeeder beta <--backfill-public-ids|--backfill-catalog-public-ids>. Set THEATRE_SEED_CONNECTION.");
 var firstDay = asOf.AddYears(-5);
 var lastDay = asOf.AddDays(30);
 if (args.Length == 4 && (!DateOnly.TryParseExact(args[2], "yyyy-MM-dd", out firstDay) ||
@@ -94,11 +95,11 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
         await InsertAsync("Theatres", theatre, transaction);
 
         var screens = Table(("Id", typeof(int)), ("TheatreId", typeof(int)), ("Name", typeof(string)), ("Format", typeof(string)));
-        if (alpha) screens.Columns.Add("PublicId", typeof(Guid));
+        screens.Columns.Add("PublicId", alpha ? typeof(Guid) : typeof(string));
         for (var i = 1; i <= Screens; i++)
         {
             var screen = screens.Rows.Add(i, 1, $"Screen {i}", i % 10 == 0 ? "Large Format" : "Standard");
-            if (alpha) screen["PublicId"] = Guid.CreateVersion7();
+            screen["PublicId"] = NewPublicId();
         }
         AddMetadata(screens, now, "Active");
         await InsertAsync("Screens", screens, transaction);
@@ -121,7 +122,7 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
         var movies = Table(("Id", typeof(int)), ("Title", typeof(string)), ("RuntimeMinutes", typeof(int)),
             ("Info", typeof(string)), ("Genre", typeof(string)), ("Language", typeof(string)),
             ("ReleaseDate", typeof(DateTime)), ("Rating", typeof(string)));
-        if (alpha) movies.Columns.Add("PublicId", typeof(Guid));
+        movies.Columns.Add("PublicId", alpha ? typeof(Guid) : typeof(string));
         for (var index = 0; index < Movies; index++)
         {
             var globalId = index < SharedMovies || alpha ? index : index + 100;
@@ -135,7 +136,7 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
                 new[] { "Drama", "Comedy", "Adventure", "Documentary", "Animation" }[globalId % 5],
                 globalId % 7 == 0 ? "French" : "English", new DateTime(2010 + globalId % 10, globalId % 12 + 1, globalId % 28 + 1),
                 new[] { "G", "PG", "14A" }[globalId % 3]);
-            if (alpha) movie["PublicId"] = Guid.CreateVersion7();
+            movie["PublicId"] = NewPublicId();
         }
         AddMetadata(movies, now, "Active");
         await InsertAsync("Movies", movies, transaction);

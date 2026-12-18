@@ -11,7 +11,9 @@ public class SeedDataTests
         string[] ids =
         [
             new Theatre { Name = "Beta", TimeZoneId = "America/Edmonton" }.PublicId,
+            new Screen { Name = "Screen 1" }.PublicId,
             new Seat { Label = "A1" }.PublicId,
+            new Movie { Title = "Movie" }.PublicId,
             new Screening().PublicId,
             new TicketOrder { ClientId = "test-client" }.PublicId
         ];

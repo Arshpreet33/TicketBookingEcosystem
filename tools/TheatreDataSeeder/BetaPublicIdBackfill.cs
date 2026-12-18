@@ -12,8 +12,13 @@ internal static class BetaPublicIdBackfill
         ("Screenings", "StartsAtUtc"),
         ("TicketOrders", "CreatedAtUtc")
     ];
+    private static readonly (string Table, string TimestampColumn)[] CatalogTargets =
+    [
+        ("Movies", "DateCreatedUtc"),
+        ("Screens", "DateCreatedUtc")
+    ];
 
-    public static async Task RunAsync(SqlConnection connection)
+    public static async Task RunAsync(SqlConnection connection, bool catalogOnly)
     {
         await using (var lockCommand = connection.CreateCommand())
         {
@@ -36,7 +41,7 @@ internal static class BetaPublicIdBackfill
             await command.ExecuteNonQueryAsync();
         }
 
-        foreach (var (tableName, timestampColumn) in Targets)
+        foreach (var (tableName, timestampColumn) in catalogOnly ? CatalogTargets : Targets)
         {
             var total = 0;
             while (true)

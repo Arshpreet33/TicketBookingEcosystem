@@ -24,7 +24,7 @@ ticket-booking-ecosystem/
 
 Each theatre will own its own database and booking decisions. The aggregator will eventually integrate with the theatres rather than directly share their databases. The theatre APIs should start lightweight, using feature folders or a simple service layer; extra layers and libraries should be added only when useful.
 
-Database integer keys remain internal. Alpha exposes UUIDv7 public IDs; Beta exposes ULIDs. Theatre, showtime/screening, seat, and booking/order identifiers used in API contracts are public IDs, and each theatre-scoped lookup verifies ownership.
+Database integer keys remain internal. Alpha exposes UUIDv7 public IDs; Beta exposes ULIDs. Theatre, movie, screen, showtime/screening, seat, and booking/order identifiers used in API contracts are public IDs, and each theatre-scoped lookup verifies ownership.
 
 OAuth 2.0 is an authorization framework, while JWT is a token format. Alpha's OAuth provider may also issue JWTs; Beta is intended to explore symmetric JWT validation. A development-only token issuer is not a production identity provider.
 

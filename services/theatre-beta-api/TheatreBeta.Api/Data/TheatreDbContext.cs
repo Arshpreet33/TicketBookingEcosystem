@@ -19,17 +19,21 @@ public class TheatreDbContext(DbContextOptions<TheatreDbContext> options) : DbCo
         model.Entity<Theatre>().Property(x => x.Name).HasMaxLength(100);
         model.Entity<Theatre>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Screen>().Property(x => x.Name).HasMaxLength(50);
+        model.Entity<Screen>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Seat>().Property(x => x.Label).HasMaxLength(10);
         model.Entity<Seat>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Movie>().Property(x => x.Title).HasMaxLength(200);
+        model.Entity<Movie>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<TicketOrder>().Property(x => x.ClientId).HasMaxLength(200);
         model.Entity<TicketOrder>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Theatre>().HasIndex(x => x.Name).IsUnique();
         model.Entity<Theatre>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Screen>().HasIndex(x => new { x.TheatreId, x.Name }).IsUnique();
+        model.Entity<Screen>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Seat>().HasIndex(x => new { x.ScreenId, x.Label }).IsUnique();
         model.Entity<Seat>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Movie>().HasIndex(x => x.Title).IsUnique();
+        model.Entity<Movie>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Screening>().HasIndex(x => new { x.ScreenId, x.StartsAtUtc }).IsUnique();
         model.Entity<Screening>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Screening>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
@@ -80,6 +84,7 @@ public sealed class Theatre : EntityMetadata
 public sealed class Screen : EntityMetadata
 {
     public int Id { get; set; }
+    public string PublicId { get; set; } = Ulid.NewUlid().ToString();
     public int TheatreId { get; set; }
     public Theatre Theatre { get; set; } = null!;
     public required string Name { get; set; }
@@ -102,6 +107,7 @@ public sealed class Seat : EntityMetadata
 public sealed class Movie : EntityMetadata
 {
     public int Id { get; set; }
+    public string PublicId { get; set; } = Ulid.NewUlid().ToString();
     public required string Title { get; set; }
     public int RuntimeMinutes { get; set; }
     public string Info { get; set; } = "";

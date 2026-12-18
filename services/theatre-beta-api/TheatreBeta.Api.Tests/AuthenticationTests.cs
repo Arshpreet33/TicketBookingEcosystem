@@ -76,6 +76,24 @@ public class AuthenticationTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/screenings?theatreId={TheatreId}")).StatusCode);
     }
 
+    [Fact]
+    public async Task Screening_response_includes_movie_and_screen_public_ids()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var response = await client.PostAsJsonAsync("/auth/token", new TokenRequest("test-client", "test-client-secret"));
+        var token = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        Assert.NotNull(token);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+
+        var screenings = await client.GetFromJsonAsync<JsonElement[]>($"/api/screenings?theatreId={TheatreId}");
+        var screening = Assert.Single(screenings!);
+        Assert.Equal("01ARZ3NDEKTSV4RRFFQ69G5FAW", screening.GetProperty("movieId").GetString());
+        Assert.Equal("01ARZ3NDEKTSV4RRFFQ69G5FAX", screening.GetProperty("screenId").GetString());
+        Assert.Equal("Film", screening.GetProperty("filmTitle").GetString());
+        Assert.False(screening.TryGetProperty("id", out _));
+    }
+
     [Theory]
     [InlineData("&page=0")]
     [InlineData("&pageSize=501")]
@@ -183,7 +201,11 @@ public class AuthenticationTests
             Task.FromResult<IReadOnlyList<TheatreResponse>>([]);
         public Task<IReadOnlyList<ScreeningResponse>?> GetScreeningsAsync(
             string theatreId, DateOnly? date, int page, int pageSize, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ScreeningResponse>?>([]);
+            Task.FromResult<IReadOnlyList<ScreeningResponse>?>([
+                new ScreeningResponse(
+                    "01ARZ3NDEKTSV4RRFFQ69G5FAY", "Film", 90, "Screen 1", DateTimeOffset.UnixEpoch,
+                    "01ARZ3NDEKTSV4RRFFQ69G5FAW", "01ARZ3NDEKTSV4RRFFQ69G5FAX")
+            ]);
         public Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(string theatreId, string screeningId, CancellationToken ct) =>
             throw new NotImplementedException();
         public Task<CreateOrderResult> CreateOrderAsync(string theatreId, string screeningId, string[] seatIds, string clientId, CancellationToken ct) =>

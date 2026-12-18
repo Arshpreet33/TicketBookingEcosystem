@@ -19,7 +19,7 @@ Content-Type: application/json
 GET {{baseUrl}}/api/theatres
 Authorization: Bearer {{token.response.body.accessToken}}
 
-### List screenings for a theatre
+### List screenings for a theatre, including public movieId and screenId
 GET {{baseUrl}}/api/screenings?theatreId={{theatreId}}
 Authorization: Bearer {{token.response.body.accessToken}}
 

@@ -2,9 +2,11 @@
 
 A lightweight .NET 10 API with its own SQL Server database and symmetric HS256 JWT bearer authentication. Beta intentionally calls showtimes **screenings** and bookings **ticket orders**, with different routes and response shapes from Alpha.
 
-Integer database keys stay internal. External theatre, screening, seat, and order IDs are ULIDs. Theatre-scoped operations accept a `theatreId` query parameter; `GET /api/theatres` lists theatre ULIDs.
+Integer database keys stay internal. External theatre, movie, screen, screening, seat, and order IDs are ULIDs. Theatre-scoped operations accept a `theatreId` query parameter; `GET /api/theatres` lists theatre ULIDs.
 
 The initial flow confirms orders immediately. Holds, cancellations, payments, idempotency, and advanced concurrency workflows are future work. A SQL Server unique index prevents the same screening seat from being sold twice.
+
+Discovery and new orders only use active, non-deleted theatres, movies, screens, screenings, and seats. `Status` does not control visibility. Previously sold seats remain unavailable regardless of the order or ticket-seat flags, and a client can still retrieve its historical order even when related records become inactive or deleted. Public endpoints do not offer options to include hidden records.
 
 ## Local setup
 
@@ -42,26 +44,57 @@ Prerequisites: a .NET SDK supporting .NET 10, SQL Server Express, and a Windows 
    ```
 
    User Secrets are stored outside Git but **are not encrypted**. Other local processes may be able to inspect process arguments. Never commit or share the signing key, client secret, or token. Do not reuse the example client ID with a weak secret.
-3. Stop the Beta API before changing its schema. Restore the EF tool. The ULID migration is staged so existing records can be backfilled without resetting the database. First add the nullable columns, then run the backfill, and finally apply the constraints:
+3. Stop the Beta API, seeder, and other writers. Back up the database before migrating. Restore the EF tool and inspect the applied migrations:
 
    ```powershell
    dotnet tool restore
+   dotnet ef migrations list --project .\TheatreBeta.Api
+   ```
+
+   Both ULID migrations are staged. **Only run steps for migrations that are pending**: targeting an older migration after a newer one is applied can roll the database back. For a database that does not exist yet, start with the original ULID stage below.
+
+   Set `THEATRE_SEED_CONNECTION` in this PowerShell process to the **same database** configured by `ConnectionStrings:Theatre`. For example, with local Windows authentication:
+
+   ```powershell
+   $env:THEATRE_SEED_CONNECTION = 'Server=.\SQLEXPRESS;Database=theatre_beta;Integrated Security=True;TrustServerCertificate=True'
+   ```
+
+   Adjust the connection for your instance; don't commit credentials or share connection strings containing secrets.
+
+   **Original theatre/seat/screening/order IDs:** If `20261217074105_EnforcePublicIds` is pending, apply the first migration, run its backfill, and enforce the constraints:
+
+   ```powershell
    dotnet ef database update 20261217073759_AddPublicIdColumns --project .\TheatreBeta.Api
+   dotnet run --project ..\..\tools\TheatreDataSeeder -- beta --backfill-public-ids
+   dotnet ef database update 20261217074105_EnforcePublicIds --project .\TheatreBeta.Api
    ```
 
-   Set `THEATRE_SEED_CONNECTION` in the current PowerShell process to this database's connection string, then run the backfill from the repository root:
+   Skip all three commands if that enforcement migration has already been applied.
+
+   **Movie and screen IDs:** If `20261218041551_AddMovieScreenPublicIdColumns` is pending, apply it:
 
    ```powershell
-   dotnet run --project .\tools\TheatreDataSeeder -- beta --backfill-public-ids
+   dotnet ef database update 20261218041551_AddMovieScreenPublicIdColumns --project .\TheatreBeta.Api
    ```
 
-   This assigns a ULID to existing theatres, seats, screenings, and ticket orders in small committed batches. It does not delete or recreate records. Then finish the migration from this service directory:
+   If `20261218041645_EnforceMovieScreenPublicIds` is pending, run the separate, restartable backfill and then enforce its constraints:
 
    ```powershell
-   dotnet ef database update --project .\TheatreBeta.Api
+   dotnet run --project ..\..\tools\TheatreDataSeeder -- beta --backfill-catalog-public-ids
+   dotnet ef database update 20261218041645_EnforceMovieScreenPublicIds --project .\TheatreBeta.Api
    ```
 
-   The command applies the non-null constraints and unique indexes. On a new empty database, the backfill simply reports zero existing IDs. EF can create `theatre_beta` if your account has permission; otherwise create an empty database with SSMS and grant your account access first.
+   Do not run `dotnet ef database update` without a target before completing both backfills. The movie/screen enforcement migration rejects missing IDs instead of filling them with empty strings. Backfills preserve existing IDs and commit bounded batches, so they can be rerun after interruption. On a new empty database, they report zero rows.
+
+   **Visibility flags:** Once both ULID stages are complete, if `20261218051528_InitializeVisibilityFlags` is pending, apply it:
+
+   ```powershell
+   dotnet ef database update 20261218051528_InitializeVisibilityFlags --project .\TheatreBeta.Api
+   ```
+
+   This one-time migration sets `IsActive = true` and `IsDeleted = false` on all existing rows in the seven business tables, without changing `Status`. It overwrites any existing flag values and cannot reconstruct them on rollback; back up first. On a large database, allow for transaction-log growth and locks while it runs. Do not target this migration if a later migration has already been applied.
+
+   After finishing, clear the connection string with `Remove-Item Env:\THEATRE_SEED_CONNECTION` and start the API. EF can create `theatre_beta` if your account has permission; otherwise create an empty database with SSMS first.
 4. Seed one future local date, then run the API:
 
    ```powershell
@@ -80,7 +113,7 @@ Open `https://localhost:7099/swagger`. If needed, trust the development certific
 3. Execute `GET /api/theatres` and copy a `theatreId` ULID. Use it as a query parameter on `GET /api/screenings`, availability, ticket-order creation, and order retrieval.
 4. Use the returned screening and seat ULIDs in `POST /api/ticket-orders`; retrieve the result with the returned order ULID.
 
-Screening listings return 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
+Screening listings include `movieId` and `screenId` ULIDs alongside the existing movie title and screen name. They return 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
 
 The token issuer and Swagger UI are available **only in development**. The issuer additionally requires HTTPS and a loopback request to `localhost`; cross-origin browser requests are rejected. It is for a trusted local machine, not a production identity provider. Browser tools and local clients may retain credentials and tokens; don't expose the development server to a network.
 
