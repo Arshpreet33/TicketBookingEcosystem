@@ -6,6 +6,7 @@ using Microsoft.OpenApi;
 using TheatreBeta.Api.Data;
 using TheatreBeta.Api.Features;
 using TheatreBeta.Api.Features.Auth;
+using TheatreBeta.Api.Middleware;
 
 var seedRequested = args.Length > 0 && args[0] == "--seed";
 if (seedRequested && (args.Length != 2 || !DateOnly.TryParseExact(args[1], "yyyy-MM-dd", out _)))
@@ -40,6 +41,7 @@ if (!seedRequested)
     });
     builder.Services.AddAuthorization();
     builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<BadHttpRequestExceptionHandler>();
     builder.Services.AddOpenApi(options =>
     {
         options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0;

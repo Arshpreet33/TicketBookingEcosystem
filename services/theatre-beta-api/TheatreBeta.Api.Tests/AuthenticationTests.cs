@@ -21,6 +21,7 @@ public class AuthenticationTests
 {
     private const string Issuer = "beta-tests";
     private const string Audience = "beta-test-client";
+    private const string TheatreId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     private static readonly byte[] Key = Enumerable.Range(1, 32).Select(x => (byte)x).ToArray();
 
     private static WebApplicationFactory<Program> CreateFactory(string environment = "Development") =>
@@ -72,15 +73,30 @@ public class AuthenticationTests
         var token = await response.Content.ReadFromJsonAsync<TokenResponse>();
         Assert.NotNull(token);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/screenings")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/screenings?theatreId={TheatreId}")).StatusCode);
     }
 
     [Theory]
-    [InlineData("?page=0")]
-    [InlineData("?pageSize=501")]
-    [InlineData("?page=2147483647&pageSize=500")]
-    [InlineData("?date=9999-12-31")]
+    [InlineData("&page=0")]
+    [InlineData("&pageSize=501")]
+    [InlineData("&page=2147483647&pageSize=500")]
+    [InlineData("&date=9999-12-31")]
     public async Task Invalid_pagination_is_rejected(string query)
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var response = await client.PostAsJsonAsync("/auth/token", new TokenRequest("test-client", "test-client-secret"));
+        var token = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        Assert.NotNull(token);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/api/screenings?theatreId={TheatreId}" + query)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?theatreId=not-a-ulid")]
+    public async Task Screening_list_requires_a_valid_theatre_ulid(string query)
     {
         await using var factory = CreateFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -163,13 +179,16 @@ public class AuthenticationTests
 
     private sealed class FakeBookingService : IBookingService
     {
-        public Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(DateOnly? date, int page, int pageSize, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ScreeningResponse>>([]);
-        public Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(int screeningId, CancellationToken ct) =>
+        public Task<IReadOnlyList<TheatreResponse>> GetTheatresAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<TheatreResponse>>([]);
+        public Task<IReadOnlyList<ScreeningResponse>?> GetScreeningsAsync(
+            string theatreId, DateOnly? date, int page, int pageSize, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ScreeningResponse>?>([]);
+        public Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(string theatreId, string screeningId, CancellationToken ct) =>
             throw new NotImplementedException();
-        public Task<CreateOrderResult> CreateOrderAsync(int screeningId, int[] seatIds, string clientId, CancellationToken ct) =>
+        public Task<CreateOrderResult> CreateOrderAsync(string theatreId, string screeningId, string[] seatIds, string clientId, CancellationToken ct) =>
             throw new NotImplementedException();
-        public Task<OrderResponse?> GetOrderAsync(int id, string clientId, CancellationToken ct) =>
+        public Task<OrderResponse?> GetOrderAsync(string theatreId, string id, string clientId, CancellationToken ct) =>
             throw new NotImplementedException();
     }
 }

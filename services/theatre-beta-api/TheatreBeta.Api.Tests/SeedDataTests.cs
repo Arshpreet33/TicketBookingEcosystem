@@ -1,9 +1,25 @@
 using TheatreBeta.Api.Data;
+using NUlid;
 
 namespace TheatreBeta.Api.Tests;
 
 public class SeedDataTests
 {
+    [Fact]
+    public void Public_ids_are_distinct_valid_ulids()
+    {
+        string[] ids =
+        [
+            new Theatre { Name = "Beta", TimeZoneId = "America/Edmonton" }.PublicId,
+            new Seat { Label = "A1" }.PublicId,
+            new Screening().PublicId,
+            new TicketOrder { ClientId = "test-client" }.PublicId
+        ];
+
+        Assert.Equal(ids.Length, ids.Distinct().Count());
+        Assert.All(ids, id => Assert.True(Ulid.TryParse(id, out _)));
+    }
+
     [Fact]
     public void Schedule_has_expected_movie_counts_and_turnover()
     {

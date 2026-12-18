@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using NUlid;
 
 namespace TheatreBeta.Api.Data;
 
@@ -16,17 +17,25 @@ public class TheatreDbContext(DbContextOptions<TheatreDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Theatre>().Property(x => x.Name).HasMaxLength(100);
+        model.Entity<Theatre>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Screen>().Property(x => x.Name).HasMaxLength(50);
         model.Entity<Seat>().Property(x => x.Label).HasMaxLength(10);
+        model.Entity<Seat>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Movie>().Property(x => x.Title).HasMaxLength(200);
         model.Entity<TicketOrder>().Property(x => x.ClientId).HasMaxLength(200);
+        model.Entity<TicketOrder>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Theatre>().HasIndex(x => x.Name).IsUnique();
+        model.Entity<Theatre>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Screen>().HasIndex(x => new { x.TheatreId, x.Name }).IsUnique();
         model.Entity<Seat>().HasIndex(x => new { x.ScreenId, x.Label }).IsUnique();
+        model.Entity<Seat>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Movie>().HasIndex(x => x.Title).IsUnique();
         model.Entity<Screening>().HasIndex(x => new { x.ScreenId, x.StartsAtUtc }).IsUnique();
+        model.Entity<Screening>().HasIndex(x => x.PublicId).IsUnique();
+        model.Entity<Screening>().Property(x => x.PublicId).HasMaxLength(26).IsUnicode(false);
         model.Entity<Screening>().HasIndex(x => new { x.StartsAtUtc, x.Id });
         model.Entity<Screening>().Property(x => x.Price).HasPrecision(10, 2);
+        model.Entity<TicketOrder>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<TicketOrder>().HasAlternateKey(x => new { x.Id, x.ScreeningId });
         model.Entity<TicketSeat>().HasOne(x => x.Order).WithMany(x => x.Seats)
             .HasForeignKey(x => new { x.OrderId, x.ScreeningId }).HasPrincipalKey(x => new { x.Id, x.ScreeningId });
@@ -61,6 +70,7 @@ public abstract class EntityMetadata
 public sealed class Theatre : EntityMetadata
 {
     public int Id { get; set; }
+    public string PublicId { get; set; } = Ulid.NewUlid().ToString();
     public required string Name { get; set; }
     public required string TimeZoneId { get; set; }
     public string Address { get; set; } = "";
@@ -79,6 +89,7 @@ public sealed class Screen : EntityMetadata
 public sealed class Seat : EntityMetadata
 {
     public int Id { get; set; }
+    public string PublicId { get; set; } = Ulid.NewUlid().ToString();
     public int ScreenId { get; set; }
     public Screen Screen { get; set; } = null!;
     public required string Label { get; set; }
@@ -103,6 +114,7 @@ public sealed class Movie : EntityMetadata
 public sealed class Screening : EntityMetadata
 {
     public int Id { get; set; }
+    public string PublicId { get; set; } = Ulid.NewUlid().ToString();
     public int ScreenId { get; set; }
     public Screen Screen { get; set; } = null!;
     public int MovieId { get; set; }
@@ -116,6 +128,7 @@ public sealed class Screening : EntityMetadata
 public sealed class TicketOrder : EntityMetadata
 {
     public int Id { get; set; }
+    public string PublicId { get; set; } = Ulid.NewUlid().ToString();
     public int ScreeningId { get; set; }
     public Screening Screening { get; set; } = null!;
     public required string ClientId { get; set; }

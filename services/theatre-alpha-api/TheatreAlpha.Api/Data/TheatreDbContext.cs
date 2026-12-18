@@ -16,12 +16,24 @@ public class TheatreDbContext(DbContextOptions<TheatreDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Theatre>().HasIndex(x => x.Name).IsUnique();
+        model.Entity<Theatre>().Property(x => x.PublicId).HasDefaultValueSql("uuidv7()");
+        model.Entity<Theatre>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Screen>().HasIndex(x => new { x.TheatreId, x.Name }).IsUnique();
+        model.Entity<Screen>().Property(x => x.PublicId).HasDefaultValueSql("uuidv7()");
+        model.Entity<Screen>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Seat>().HasIndex(x => new { x.ScreenId, x.Label }).IsUnique();
+        model.Entity<Seat>().Property(x => x.PublicId).HasDefaultValueSql("uuidv7()");
+        model.Entity<Seat>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Movie>().HasIndex(x => x.Title).IsUnique();
+        model.Entity<Movie>().Property(x => x.PublicId).HasDefaultValueSql("uuidv7()");
+        model.Entity<Movie>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Showtime>().HasIndex(x => new { x.ScreenId, x.StartsAtUtc }).IsUnique();
+        model.Entity<Showtime>().Property(x => x.PublicId).HasDefaultValueSql("uuidv7()");
+        model.Entity<Showtime>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Showtime>().HasIndex(x => new { x.StartsAtUtc, x.Id });
         model.Entity<Showtime>().Property(x => x.Price).HasPrecision(10, 2);
+        model.Entity<Booking>().Property(x => x.PublicId).HasDefaultValueSql("uuidv7()");
+        model.Entity<Booking>().HasIndex(x => x.PublicId).IsUnique();
         model.Entity<Booking>().HasAlternateKey(x => new { x.Id, x.ShowtimeId });
         model.Entity<BookingSeat>().HasOne(x => x.Booking).WithMany(x => x.Seats)
             .HasForeignKey(x => new { x.BookingId, x.ShowtimeId })
@@ -58,6 +70,7 @@ public abstract class EntityMetadata
 public class Theatre : EntityMetadata
 {
     public int Id { get; set; }
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
     public required string Name { get; set; }
     public required string TimeZoneId { get; set; }
     public string Address { get; set; } = "";
@@ -67,6 +80,7 @@ public class Theatre : EntityMetadata
 public class Screen : EntityMetadata
 {
     public int Id { get; set; }
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
     public int TheatreId { get; set; }
     public Theatre Theatre { get; set; } = null!;
     public required string Name { get; set; }
@@ -76,6 +90,7 @@ public class Screen : EntityMetadata
 public class Seat : EntityMetadata
 {
     public int Id { get; set; }
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
     public int ScreenId { get; set; }
     public Screen Screen { get; set; } = null!;
     public required string Label { get; set; }
@@ -88,6 +103,7 @@ public class Seat : EntityMetadata
 public class Movie : EntityMetadata
 {
     public int Id { get; set; }
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
     public required string Title { get; set; }
     public int RuntimeMinutes { get; set; }
     public string Info { get; set; } = "";
@@ -100,6 +116,7 @@ public class Movie : EntityMetadata
 public class Showtime : EntityMetadata
 {
     public int Id { get; set; }
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
     public int ScreenId { get; set; }
     public Screen Screen { get; set; } = null!;
     public int MovieId { get; set; }
@@ -113,6 +130,7 @@ public class Showtime : EntityMetadata
 public class Booking : EntityMetadata
 {
     public int Id { get; set; }
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
     public int ShowtimeId { get; set; }
     public Showtime Showtime { get; set; } = null!;
     public required string ClientId { get; set; }

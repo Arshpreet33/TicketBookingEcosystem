@@ -15,6 +15,7 @@ namespace TheatreAlpha.Api.Tests;
 
 public class BookingEndpointTests : IClassFixture<AlphaApiFactory>
 {
+    private const string TheatreId = "9f1f8e0d-f18b-7f38-8ace-d995ba5649ab";
     private readonly HttpClient client;
 
     public BookingEndpointTests(AlphaApiFactory factory) => client = factory.CreateClient();
@@ -22,18 +23,36 @@ public class BookingEndpointTests : IClassFixture<AlphaApiFactory>
     [Fact]
     public async Task Bookings_require_authentication()
     {
-        var response = await client.PostAsJsonAsync("/api/bookings", new { showtimeId = 1, seatIds = new[] { 1 } });
+        var response = await client.PostAsJsonAsync($"/api/theatres/{TheatreId}/bookings",
+            new { showtimeId = Guid.NewGuid(), seatIds = new[] { Guid.NewGuid() } });
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Theory]
-    [InlineData(new int[0])]
-    [InlineData(new[] { 1, 1 })]
-    [InlineData(new[] { 0 })]
-    public async Task Invalid_seat_lists_are_rejected(int[] seatIds)
+    [Fact]
+    public async Task Empty_seat_lists_are_rejected()
     {
         client.DefaultRequestHeaders.Add("X-Test-Client", "test-client");
-        var response = await client.PostAsJsonAsync("/api/bookings", new { showtimeId = 1, seatIds });
+        var response = await client.PostAsJsonAsync($"/api/theatres/{TheatreId}/bookings",
+            new { showtimeId = Guid.NewGuid(), seatIds = Array.Empty<Guid>() });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Duplicate_seat_public_ids_are_rejected()
+    {
+        client.DefaultRequestHeaders.Add("X-Test-Client", "test-client");
+        var seatId = Guid.NewGuid();
+        var response = await client.PostAsJsonAsync($"/api/theatres/{TheatreId}/bookings",
+            new { showtimeId = Guid.NewGuid(), seatIds = new[] { seatId, seatId } });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Empty_public_ids_are_rejected()
+    {
+        client.DefaultRequestHeaders.Add("X-Test-Client", "test-client");
+        var response = await client.PostAsJsonAsync($"/api/theatres/{TheatreId}/bookings",
+            new { showtimeId = Guid.Empty, seatIds = new[] { Guid.NewGuid() } });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -41,7 +60,8 @@ public class BookingEndpointTests : IClassFixture<AlphaApiFactory>
     public async Task Booking_requires_a_client_identity()
     {
         client.DefaultRequestHeaders.Add("X-Test-Client", "without-client-id");
-        var response = await client.PostAsJsonAsync("/api/bookings", new { showtimeId = 1, seatIds = new[] { 1 } });
+        var response = await client.PostAsJsonAsync($"/api/theatres/{TheatreId}/bookings",
+            new { showtimeId = Guid.NewGuid(), seatIds = new[] { Guid.NewGuid() } });
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
@@ -53,7 +73,8 @@ public class BookingEndpointTests : IClassFixture<AlphaApiFactory>
     public async Task Invalid_pagination_is_rejected(string query)
     {
         client.DefaultRequestHeaders.Add("X-Test-Client", "test-client");
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/showtimes" + query)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/api/theatres/{TheatreId}/showtimes" + query)).StatusCode);
     }
 }
 

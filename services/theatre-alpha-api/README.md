@@ -1,6 +1,6 @@
 # Theatre Alpha API
 
-A lightweight .NET 10 API backed by its own PostgreSQL database. The API validates Auth0 access tokens; it does not issue them. A development-only helper can request a token from Auth0 using credentials stored locally.
+A lightweight .NET 10 API backed by its own PostgreSQL database. The API validates Auth0 access tokens; it does not issue them. A development-only helper can request a token from Auth0 using credentials stored locally. Integer database keys stay internal; external resource IDs are UUIDv7 values.
 
 ## What works
 
@@ -58,7 +58,7 @@ User Secrets are stored outside the repository but are **not encrypted**. Never 
 2. Open `https://localhost:7160/swagger` in your browser. The helper requires this HTTPS localhost origin; it is unavailable in production.
 3. Expand `POST /dev/auth0/token`, select **Try it out**, then **Execute**. Copy `access_token` from the response.
 4. Select **Authorize**, paste the token without `Bearer`, and select **Authorize** again. The UI sends it with subsequent `/api` requests.
-5. Try `GET /api/showtimes`, then `GET /api/showtimes/{id}/seats`. Use returned IDs with `POST /api/bookings`.
+5. Try `GET /api/theatres` to discover a theatre UUIDv7, then use it in `GET /api/theatres/{theatreId}/showtimes`. Use the returned showtime and seat UUIDs with the scoped seat and booking endpoints.
 
 The helper is for a trusted local development machine only: other local processes can call local endpoints, and the token is visible in the browser response. It rejects non-loopback, non-HTTPS, and cross-origin requests, but is not a production security boundary. Do not expose the development server to a network or use production credentials.
 
@@ -68,9 +68,11 @@ Alternatively, use the VS Code REST Client extension with `TheatreAlpha.Api\Thea
 
 The REST Client extension can retain requests in its local history, including credentials and tokens; clear its history after testing and do not share request or response logs. Alternatively, obtain a token with another trusted local client and send it as a bearer token. Do not send secrets to this repository or Copilot.
 
-`GET /api/showtimes` lists showtimes, `GET /api/showtimes/{id}/seats` shows availability, `POST /api/bookings` books selected seats, and `GET /api/bookings/{id}` retrieves a booking made by the same machine client. Seat IDs must belong to the showtime's screen. Use IDs returned by the API rather than assuming the examples in the HTTP file.
+`GET /api/theatres` lists theatres and their public IDs. Theatre business routes are scoped under `/api/theatres/{theatreId}`: list showtimes, list seats for a showtime, create a booking, and retrieve a booking. The showtime list includes public movie and screen IDs alongside their names. Theatre, movie, screen, showtime, seat, and booking IDs in API payloads are UUIDv7 public IDs; internal integer keys are not returned. Seat IDs must belong to the requested showtime's screen, and the showtime/booking must belong to the requested theatre.
 
 The showtimes endpoint returns 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
+
+Existing databases can be updated with `dotnet ef database update --project .\TheatreAlpha.Api` from this directory. The public ID migrations require PostgreSQL 18 or later and assign UUIDv7 values to existing rows without reseeding. Back up the database first and allow time and disk space for the migration.
 
 ## Tests
 

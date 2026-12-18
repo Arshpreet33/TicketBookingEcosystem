@@ -49,6 +49,11 @@ namespace TheatreAlpha.Api.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
+
                     b.Property<int>("ShowtimeId")
                         .HasColumnType("integer");
 
@@ -57,6 +62,9 @@ namespace TheatreAlpha.Api.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
 
                     b.HasIndex("ShowtimeId");
 
@@ -141,6 +149,11 @@ namespace TheatreAlpha.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
+
                     b.Property<string>("Rating")
                         .IsRequired()
                         .HasColumnType("text");
@@ -160,6 +173,9 @@ namespace TheatreAlpha.Api.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
 
                     b.HasIndex("Title")
                         .IsUnique();
@@ -195,6 +211,11 @@ namespace TheatreAlpha.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -203,6 +224,9 @@ namespace TheatreAlpha.Api.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
 
                     b.HasIndex("TheatreId", "Name")
                         .IsUnique();
@@ -244,6 +268,11 @@ namespace TheatreAlpha.Api.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
+
                     b.Property<string>("Row")
                         .IsRequired()
                         .HasColumnType("text");
@@ -256,6 +285,9 @@ namespace TheatreAlpha.Api.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
 
                     b.HasIndex("ScreenId", "Label")
                         .IsUnique();
@@ -297,6 +329,11 @@ namespace TheatreAlpha.Api.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
+
                     b.Property<int>("ScreenId")
                         .HasColumnType("integer");
 
@@ -310,6 +347,9 @@ namespace TheatreAlpha.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MovieId");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
 
                     b.HasIndex("ScreenId", "StartsAtUtc")
                         .IsUnique();
@@ -351,6 +391,11 @@ namespace TheatreAlpha.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("uuidv7()");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -362,6 +407,9 @@ namespace TheatreAlpha.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("PublicId")
                         .IsUnique();
 
                     b.ToTable("Theatres");

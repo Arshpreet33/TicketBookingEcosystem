@@ -21,4 +21,6 @@ Set the connection variable separately before **each** command to point to the m
 Remove-Item Env:\THEATRE_SEED_CONNECTION
 ```
 
+For an existing Beta database, stop the API, apply `AddPublicIdColumns`, run `dotnet run --project .\tools\TheatreDataSeeder -- beta --backfill-public-ids`, then apply the remaining EF migration before restarting the API. The backfill assigns ULIDs in bounded, restartable batches and preserves the existing records. Alpha's UUIDv7 migrations backfill existing theatres, screens, movies, seats, showtimes, and bookings using PostgreSQL's `uuidv7()` function; they require PostgreSQL 18 or later.
+
 Use database-owned storage with sufficient free space. On SQL Server Express, account for its per-database size limit. PostgreSQL may also use space on its WAL drive even when the database tablespace is elsewhere. Database files and generated records are not repository content.

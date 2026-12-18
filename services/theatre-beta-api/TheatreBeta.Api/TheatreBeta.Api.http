@@ -1,7 +1,8 @@
 @baseUrl = https://localhost:7099
-@screeningId = 1
-@seatId = 1
-@orderId = 1
+@theatreId = REPLACE_WITH_THEATRE_ULID
+@screeningId = REPLACE_WITH_SCREENING_ULID
+@seatId = REPLACE_WITH_SEAT_ULID
+@orderId = REPLACE_WITH_ORDER_ULID
 
 ### Development-only issuer. Values come from the VS Code process environment.
 ### REST Client request history can retain credentials and tokens.
@@ -14,24 +15,28 @@ Content-Type: application/json
   "clientSecret": "{{$processEnv BETA_CLIENT_SECRET}}"
 }
 
-### List screenings
-GET {{baseUrl}}/api/screenings
+### Discover theatres and copy a theatreId
+GET {{baseUrl}}/api/theatres
+Authorization: Bearer {{token.response.body.accessToken}}
+
+### List screenings for a theatre
+GET {{baseUrl}}/api/screenings?theatreId={{theatreId}}
 Authorization: Bearer {{token.response.body.accessToken}}
 
 ### Check a screening's seats
-GET {{baseUrl}}/api/screenings/{{screeningId}}/availability
+GET {{baseUrl}}/api/screenings/{{screeningId}}/availability?theatreId={{theatreId}}
 Authorization: Bearer {{token.response.body.accessToken}}
 
 ### Create an order using IDs from the preceding responses
-POST {{baseUrl}}/api/ticket-orders
+POST {{baseUrl}}/api/ticket-orders?theatreId={{theatreId}}
 Authorization: Bearer {{token.response.body.accessToken}}
 Content-Type: application/json
 
 {
-  "screeningId": {{screeningId}},
-  "seatIds": [{{seatId}}]
+  "screeningId": "{{screeningId}}",
+  "seatIds": ["{{seatId}}"]
 }
 
 ### Get an order for the same client
-GET {{baseUrl}}/api/ticket-orders/{{orderId}}
+GET {{baseUrl}}/api/ticket-orders/{{orderId}}?theatreId={{theatreId}}
 Authorization: Bearer {{token.response.body.accessToken}}

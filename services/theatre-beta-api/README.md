@@ -2,6 +2,8 @@
 
 A lightweight .NET 10 API with its own SQL Server database and symmetric HS256 JWT bearer authentication. Beta intentionally calls showtimes **screenings** and bookings **ticket orders**, with different routes and response shapes from Alpha.
 
+Integer database keys stay internal. External theatre, screening, seat, and order IDs are ULIDs. Theatre-scoped operations accept a `theatreId` query parameter; `GET /api/theatres` lists theatre ULIDs.
+
 The initial flow confirms orders immediately. Holds, cancellations, payments, idempotency, and advanced concurrency workflows are future work. A SQL Server unique index prevents the same screening seat from being sold twice.
 
 ## Local setup
@@ -40,14 +42,26 @@ Prerequisites: a .NET SDK supporting .NET 10, SQL Server Express, and a Windows 
    ```
 
    User Secrets are stored outside Git but **are not encrypted**. Other local processes may be able to inspect process arguments. Never commit or share the signing key, client secret, or token. Do not reuse the example client ID with a weak secret.
-3. Restore the EF tool and apply the migration:
+3. Stop the Beta API before changing its schema. Restore the EF tool. The ULID migration is staged so existing records can be backfilled without resetting the database. First add the nullable columns, then run the backfill, and finally apply the constraints:
 
    ```powershell
    dotnet tool restore
+   dotnet ef database update 20261217073759_AddPublicIdColumns --project .\TheatreBeta.Api
+   ```
+
+   Set `THEATRE_SEED_CONNECTION` in the current PowerShell process to this database's connection string, then run the backfill from the repository root:
+
+   ```powershell
+   dotnet run --project .\tools\TheatreDataSeeder -- beta --backfill-public-ids
+   ```
+
+   This assigns a ULID to existing theatres, seats, screenings, and ticket orders in small committed batches. It does not delete or recreate records. Then finish the migration from this service directory:
+
+   ```powershell
    dotnet ef database update --project .\TheatreBeta.Api
    ```
 
-   EF can create `theatre_beta` if your account has permission; otherwise create an empty database with SSMS and grant your account access first. Check the command ends with `Done.`.
+   The command applies the non-null constraints and unique indexes. On a new empty database, the backfill simply reports zero existing IDs. EF can create `theatre_beta` if your account has permission; otherwise create an empty database with SSMS and grant your account access first.
 4. Seed one future local date, then run the API:
 
    ```powershell
@@ -63,8 +77,8 @@ Open `https://localhost:7099/swagger`. If needed, trust the development certific
 
 1. Expand the API group and execute `POST /auth/token` with the configured `clientId` and `clientSecret`.
 2. Copy `accessToken` from the **Server response** and paste it into **Authorize** without the word `Bearer`.
-3. Execute `GET /api/screenings`, then `GET /api/screenings/{id}/availability`.
-4. Use returned IDs in `POST /api/ticket-orders`; retrieve the result with `GET /api/ticket-orders/{id}`.
+3. Execute `GET /api/theatres` and copy a `theatreId` ULID. Use it as a query parameter on `GET /api/screenings`, availability, ticket-order creation, and order retrieval.
+4. Use the returned screening and seat ULIDs in `POST /api/ticket-orders`; retrieve the result with the returned order ULID.
 
 Screening listings return 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
 

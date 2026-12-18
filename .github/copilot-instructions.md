@@ -15,6 +15,8 @@ This is a system-design learning project. The initial implementation consists of
 
 - Keep each theatre API lightweight: use one `.csproj` and organize by feature or a simple service layer. Apply SOLID, clean code, and standard .NET dependency injection without adding MediatR, CQRS libraries, or multi-project Clean Architecture to these APIs.
 - Keep databases, provider packages, migrations, and service configuration independent.
+- Keep integer primary keys and foreign keys internal. Expose UUIDv7 public IDs from Alpha and ULIDs from Beta for theatre, showtime/screening, seat, and booking/order resources; never rely on public IDs for authorization.
+- Scope Alpha business routes under `/api/theatres/{theatreId}`. Scope Beta operations with the `theatreId` query parameter; expose a theatre-discovery endpoint so clients can obtain public IDs.
 - Store and return showtimes and timestamps in UTC. Interpret theatre schedules in their configured local time zone before conversion.
 - Include a `.http` file in each API project for endpoint testing when the API is created.
 - Keep secrets out of source control and use configuration or a local secret store.

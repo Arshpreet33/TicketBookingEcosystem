@@ -7,7 +7,8 @@ public static class ShowtimeEndpoints
 {
     public static void MapShowtimeEndpoints(this RouteGroupBuilder api)
     {
-        api.MapGet("/showtimes", async (DateOnly? date, int? page, int? pageSize, TheatreDbContext db, CancellationToken ct) =>
+        api.MapGet("/showtimes", async (Guid theatreId, DateOnly? date, int? page, int? pageSize,
+            TheatreDbContext db, CancellationToken ct) =>
         {
             var actualPage = page ?? 1;
             var size = pageSize ?? 100;
@@ -15,7 +16,9 @@ public static class ShowtimeEndpoints
                 return Results.BadRequest("Page must be positive and pageSize must be between 1 and 500.");
             if (date == DateOnly.MaxValue)
                 return Results.BadRequest("The requested date is out of range.");
-            var query = db.Showtimes.AsNoTracking();
+            if (!await db.Theatres.AnyAsync(t => t.PublicId == theatreId, ct))
+                return Results.NotFound("Theatre not found.");
+            var query = db.Showtimes.AsNoTracking().Where(s => s.Screen.Theatre.PublicId == theatreId);
             if (date.HasValue)
             {
                 var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Edmonton");
@@ -25,21 +28,25 @@ public static class ShowtimeEndpoints
             }
             var result = await query.OrderBy(s => s.StartsAtUtc).ThenBy(s => s.Id)
                 .Skip((actualPage - 1) * size).Take(size)
-                .Select(s => new { s.Id, Movie = s.Movie.Title, s.Movie.RuntimeMinutes,
+                .Select(s => new { ShowtimeId = s.PublicId, MovieId = s.Movie.PublicId,
+                    Movie = s.Movie.Title, s.Movie.RuntimeMinutes, ScreenId = s.Screen.PublicId,
                     Screen = s.Screen.Name, s.StartsAtUtc }).ToListAsync(ct);
             return Results.Ok(result);
-        });
+        }).WithSummary("List showtimes for a theatre");
 
-        api.MapGet("/showtimes/{id:int}/seats", async (int id, TheatreDbContext db, CancellationToken ct) =>
+        api.MapGet("/showtimes/{showtimeId:guid}/seats",
+            async (Guid theatreId, Guid showtimeId, TheatreDbContext db, CancellationToken ct) =>
         {
-            var screenId = await db.Showtimes.Where(s => s.Id == id)
-                .Select(s => (int?)s.ScreenId).SingleOrDefaultAsync(ct);
-            if (screenId is null) return Results.NotFound();
-            var seats = await db.Seats.AsNoTracking().Where(s => s.ScreenId == screenId)
+            var showtime = await db.Showtimes.AsNoTracking()
+                .Where(s => s.PublicId == showtimeId && s.Screen.Theatre.PublicId == theatreId)
+                .Select(s => new { s.Id, s.ScreenId })
+                .SingleOrDefaultAsync(ct);
+            if (showtime is null) return Results.NotFound();
+            var seats = await db.Seats.AsNoTracking().Where(s => s.ScreenId == showtime.ScreenId)
                 .OrderBy(s => s.Label)
-                .Select(s => new { s.Id, s.Label, Available = !db.BookingSeats
-                    .Any(b => b.ShowtimeId == id && b.SeatId == s.Id) }).ToListAsync(ct);
+                .Select(s => new { SeatId = s.PublicId, s.Label, Available = !db.BookingSeats
+                    .Any(b => b.ShowtimeId == showtime.Id && b.SeatId == s.Id) }).ToListAsync(ct);
             return Results.Ok(seats);
-        });
+        }).WithSummary("List seats for a theatre showtime");
     }
 }

@@ -6,17 +6,28 @@ namespace TheatreBeta.Api.Features;
 
 public interface IBookingService
 {
-    Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(DateOnly? date, int page, int pageSize, CancellationToken ct);
-    Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(int screeningId, CancellationToken ct);
-    Task<CreateOrderResult> CreateOrderAsync(int screeningId, int[] seatIds, string clientId, CancellationToken ct);
-    Task<OrderResponse?> GetOrderAsync(int id, string clientId, CancellationToken ct);
+    Task<IReadOnlyList<TheatreResponse>> GetTheatresAsync(CancellationToken ct);
+    Task<IReadOnlyList<ScreeningResponse>?> GetScreeningsAsync(
+        string theatreId, DateOnly? date, int page, int pageSize, CancellationToken ct);
+    Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(
+        string theatreId, string screeningId, CancellationToken ct);
+    Task<CreateOrderResult> CreateOrderAsync(
+        string theatreId, string screeningId, string[] seatIds, string clientId, CancellationToken ct);
+    Task<OrderResponse?> GetOrderAsync(string theatreId, string id, string clientId, CancellationToken ct);
 }
 
 public sealed class BookingService(TheatreDbContext db) : IBookingService
 {
-    public async Task<IReadOnlyList<ScreeningResponse>> GetScreeningsAsync(DateOnly? date, int page, int pageSize, CancellationToken ct)
+    public async Task<IReadOnlyList<TheatreResponse>> GetTheatresAsync(CancellationToken ct) =>
+        await db.Theatres.AsNoTracking().OrderBy(t => t.Name)
+            .Select(t => new TheatreResponse(t.PublicId, t.Name, t.City, t.Address))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ScreeningResponse>?> GetScreeningsAsync(
+        string theatreId, DateOnly? date, int page, int pageSize, CancellationToken ct)
     {
-        var query = db.Screenings.AsNoTracking();
+        if (!await db.Theatres.AnyAsync(t => t.PublicId == theatreId, ct)) return null;
+        var query = db.Screenings.AsNoTracking().Where(s => s.Screen.Theatre.PublicId == theatreId);
         if (date.HasValue)
         {
             var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Edmonton");
@@ -25,30 +36,48 @@ public sealed class BookingService(TheatreDbContext db) : IBookingService
             query = query.Where(s => s.StartsAtUtc >= start && s.StartsAtUtc < end);
         }
         return await query.OrderBy(s => s.StartsAtUtc).ThenBy(s => s.Id).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(s => new ScreeningResponse(s.Id, s.Movie.Title, s.Movie.RuntimeMinutes,
+            .Select(s => new ScreeningResponse(s.PublicId, s.Movie.Title, s.Movie.RuntimeMinutes,
                 s.Screen.Name, s.StartsAtUtc)).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(int screeningId, CancellationToken ct)
+    public async Task<IReadOnlyList<SeatResponse>?> GetAvailabilityAsync(
+        string theatreId, string screeningId, CancellationToken ct)
     {
-        var screenId = await db.Screenings.Where(s => s.Id == screeningId)
-            .Select(s => (int?)s.ScreenId).SingleOrDefaultAsync(ct);
-        if (screenId is null) return null;
-        return await db.Seats.AsNoTracking().Where(s => s.ScreenId == screenId).OrderBy(s => s.Label)
-            .Select(s => new SeatResponse(s.Id, s.Label,
-                !db.TicketSeats.Any(t => t.ScreeningId == screeningId && t.SeatId == s.Id))).ToListAsync(ct);
+        var screening = await db.Screenings.AsNoTracking()
+            .Where(s => s.PublicId == screeningId && s.Screen.Theatre.PublicId == theatreId)
+            .Select(s => new { s.Id, s.ScreenId })
+            .SingleOrDefaultAsync(ct);
+        if (screening is null) return null;
+        return await db.Seats.AsNoTracking().Where(s => s.ScreenId == screening.ScreenId).OrderBy(s => s.Label)
+            .Select(s => new SeatResponse(s.PublicId, s.Label,
+                !db.TicketSeats.Any(t => t.ScreeningId == screening.Id && t.SeatId == s.Id))).ToListAsync(ct);
     }
 
-    public async Task<CreateOrderResult> CreateOrderAsync(int screeningId, int[] seatIds, string clientId, CancellationToken ct)
+    public async Task<CreateOrderResult> CreateOrderAsync(
+        string theatreId, string screeningId, string[] seatIds, string clientId, CancellationToken ct)
     {
-        var screening = await db.Screenings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == screeningId, ct);
+        var screening = await db.Screenings.AsNoTracking()
+            .Where(s => s.PublicId == screeningId && s.Screen.Theatre.PublicId == theatreId)
+            .Select(s => new { s.Id, s.PublicId, s.ScreenId, s.StartsAtUtc })
+            .SingleOrDefaultAsync(ct);
         if (screening is null) return new(CreateOrderStatus.NotFound);
         if (screening.StartsAtUtc <= DateTimeOffset.UtcNow) return new(CreateOrderStatus.Started);
-        if (await db.Seats.CountAsync(s => s.ScreenId == screening.ScreenId && seatIds.Contains(s.Id), ct) != seatIds.Length)
-            return new(CreateOrderStatus.InvalidSeats);
-        var order = new TicketOrder { ScreeningId = screeningId, ClientId = clientId, CreatedAtUtc = DateTimeOffset.UtcNow, Status = "Confirmed" };
-        foreach (var seatId in seatIds)
-            order.Seats.Add(new TicketSeat { ScreeningId = screeningId, SeatId = seatId });
+
+        var seats = await db.Seats.AsNoTracking()
+            .Where(s => s.ScreenId == screening.ScreenId && seatIds.Contains(s.PublicId))
+            .Select(s => new { s.Id, s.PublicId })
+            .ToListAsync(ct);
+        if (seats.Count != seatIds.Length) return new(CreateOrderStatus.InvalidSeats);
+
+        var order = new TicketOrder
+        {
+            ScreeningId = screening.Id,
+            ClientId = clientId,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            Status = "Confirmed"
+        };
+        foreach (var seat in seats)
+            order.Seats.Add(new TicketSeat { ScreeningId = screening.Id, SeatId = seat.Id });
         db.TicketOrders.Add(order);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sql &&
@@ -56,21 +85,26 @@ public sealed class BookingService(TheatreDbContext db) : IBookingService
         {
             return new(CreateOrderStatus.SeatUnavailable);
         }
-        return new(CreateOrderStatus.Created, new OrderResponse(order.Id, screeningId, order.CreatedAtUtc, seatIds));
+        return new(CreateOrderStatus.Created,
+            new OrderResponse(order.PublicId, screening.PublicId, order.CreatedAtUtc, seats.Select(s => s.PublicId).ToArray()));
     }
 
-    public Task<OrderResponse?> GetOrderAsync(int id, string clientId, CancellationToken ct) =>
-        db.TicketOrders.AsNoTracking().Where(o => o.Id == id && o.ClientId == clientId)
-            .Select(o => new OrderResponse(o.Id, o.ScreeningId, o.CreatedAtUtc, o.Seats.Select(s => s.SeatId).ToArray()))
+    public Task<OrderResponse?> GetOrderAsync(string theatreId, string id, string clientId, CancellationToken ct) =>
+        db.TicketOrders.AsNoTracking().Where(o => o.PublicId == id && o.ClientId == clientId &&
+            o.Screening.Screen.Theatre.PublicId == theatreId)
+            .Select(o => new OrderResponse(o.PublicId, o.Screening.PublicId, o.CreatedAtUtc,
+                o.Seats.Select(s => s.Seat.PublicId).ToArray()))
             .SingleOrDefaultAsync(ct);
 }
 
 public enum CreateOrderStatus { Created, NotFound, Started, InvalidSeats, SeatUnavailable }
 public sealed record CreateOrderResult(CreateOrderStatus Status, OrderResponse? Order = null);
 
+/// <summary>A theatre and its public identifier.</summary>
+public sealed record TheatreResponse(string TheatreId, string Name, string City, string Address);
 /// <summary>Movie screening information.</summary>
-public sealed record ScreeningResponse(int ScreeningId, string FilmTitle, int DurationMinutes, string Screen, DateTimeOffset StartsAtUtc);
-/// <summary>Seat availability for a screening.</summary>
-public sealed record SeatResponse(int SeatId, string SeatLabel, bool IsAvailable);
+public sealed record ScreeningResponse(string ScreeningId, string FilmTitle, int DurationMinutes, string Screen, DateTimeOffset StartsAtUtc);
+/// <summary>Seat availability for one screening.</summary>
+public sealed record SeatResponse(string SeatId, string SeatLabel, bool IsAvailable);
 /// <summary>A confirmed ticket order.</summary>
-public sealed record OrderResponse(int OrderId, int ScreeningId, DateTimeOffset CreatedAtUtc, int[] SeatIds);
+public sealed record OrderResponse(string OrderId, string ScreeningId, DateTimeOffset CreatedAtUtc, string[] SeatIds);

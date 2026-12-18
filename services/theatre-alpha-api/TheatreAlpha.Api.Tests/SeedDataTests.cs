@@ -5,6 +5,23 @@ namespace TheatreAlpha.Api.Tests;
 public class SeedDataTests
 {
     [Fact]
+    public void Public_ids_are_distinct_uuid_v7_values()
+    {
+        Guid[] ids =
+        [
+            new Theatre { Name = "Alpha", TimeZoneId = "America/Edmonton" }.PublicId,
+            new Screen { Name = "Screen 1" }.PublicId,
+            new Seat { Label = "A1" }.PublicId,
+            new Movie { Title = "Movie" }.PublicId,
+            new Showtime().PublicId,
+            new Booking { ClientId = "test-client" }.PublicId
+        ];
+
+        Assert.Equal(ids.Length, ids.Distinct().Count());
+        Assert.All(ids, id => Assert.Equal(7, id.ToByteArray()[7] >> 4));
+    }
+
+    [Fact]
     public void Schedule_has_expected_counts_and_turnover()
     {
         var runtimes = new[] { 90, 100, 110, 120, 105 };

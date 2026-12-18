@@ -40,7 +40,9 @@ public class DevelopmentSwaggerTests
         Assert.True(root.GetProperty("components").GetProperty("securitySchemes").TryGetProperty("Bearer", out _));
         Assert.True(root.GetProperty("paths").TryGetProperty("/dev/auth0/token", out _));
         Assert.False(root.GetProperty("paths").GetProperty("/dev/auth0/token").GetProperty("post").TryGetProperty("security", out _));
-        Assert.True(root.GetProperty("paths").GetProperty("/api/showtimes").GetProperty("get").TryGetProperty("security", out _));
+        Assert.True(root.GetProperty("paths").GetProperty("/api/theatres").GetProperty("get").TryGetProperty("security", out _));
+        Assert.True(root.GetProperty("paths").GetProperty("/api/theatres/{theatreId}/showtimes").GetProperty("get")
+            .TryGetProperty("security", out _));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/swagger/index.html")).StatusCode);
     }
 

@@ -77,8 +77,10 @@ if (app.Environment.IsDevelopment())
 }
 
 var api = app.MapGroup("/api").RequireAuthorization();
-api.MapShowtimeEndpoints();
-api.MapBookingEndpoints();
+api.MapTheatreEndpoints();
+var theatres = api.MapGroup("/theatres/{theatreId:guid}");
+theatres.MapShowtimeEndpoints();
+theatres.MapBookingEndpoints();
 
 app.Run();
 
