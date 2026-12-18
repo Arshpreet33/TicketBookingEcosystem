@@ -70,9 +70,11 @@ The REST Client extension can retain requests in its local history, including cr
 
 `GET /api/theatres` lists theatres and their public IDs. Theatre business routes are scoped under `/api/theatres/{theatreId}`: list showtimes, list seats for a showtime, create a booking, and retrieve a booking. The showtime list includes public movie and screen IDs alongside their names. Theatre, movie, screen, showtime, seat, and booking IDs in API payloads are UUIDv7 public IDs; internal integer keys are not returned. Seat IDs must belong to the requested showtime's screen, and the showtime/booking must belong to the requested theatre.
 
-The showtimes endpoint returns 100 records by default. Set `date=yyyy-MM-dd` for an Alberta-local date, and use 1-based `page` and `pageSize` (maximum 500) to browse results.
+Theatre discovery and showtime, seat, and booking creation only include active, non-deleted theatres, movies, screens, showtimes, and seats as applicable. Existing booking receipts remain accessible to their owning client when related resources become inactive or deleted. Existing booking-seat rows continue to reserve their seats regardless of their flags; `Status` does not control visibility or availability.
 
-Existing databases can be updated with `dotnet ef database update --project .\TheatreAlpha.Api` from this directory. The public ID migrations require PostgreSQL 18 or later and assign UUIDv7 values to existing rows without reseeding. Back up the database first and allow time and disk space for the migration.
+The showtimes endpoint returns 100 records by default. Set `date=yyyy-MM-dd` for a date in the theatre's configured time zone; results are returned in UTC. Use 1-based `page` and `pageSize` (maximum 500) to browse results.
+
+Existing databases can be updated with `dotnet ef database update --project .\TheatreAlpha.Api` from this directory. The public ID migrations require PostgreSQL 18 or later and assign UUIDv7 values to existing rows without reseeding. The visibility initialization migration sets `IsActive` to true and `IsDeleted` to false for all seven business tables, without changing `Status`; it cannot restore previous flag values. Back up the database first and allow time, locks, and disk/WAL space for the migration.
 
 ## Tests
 

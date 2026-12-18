@@ -1,6 +1,6 @@
 # Theatre data seeder
 
-Generates fictional data directly into an **empty, migrated** Alpha or Beta database. It creates 200 screens with 50 seats each, 2,000 movies, and 2,000 showtimes per local day. The two catalogues share 1,900 films and have 100 exclusives each. Shows run from 8 AM to 11 PM Alberta time with at least 15 minutes between shows on a screen.
+Generates fictional data directly into an **empty, migrated** Alpha or Beta database. It creates 200 screens with 50 seats each, 2,000 movies, and 2,000 showtimes per local day. The two catalogues share 1,900 films and have 100 exclusives each. Shows run from 8 AM to 11 PM local time with at least 15 minutes between shows on a screen. Alpha uses the seeded theatre's configured time zone; Beta uses Alberta time. New seeded theatres use Alberta time.
 
 The default range is the five calendar years before the supplied Alberta-local date through 30 days after it, inclusive. For example, `2026-12-15` yields 1,857 days and 3,714,000 showtimes **per database**. Historical showtime status is recorded as `Completed` at seeding time; this tool does not update status later.
 

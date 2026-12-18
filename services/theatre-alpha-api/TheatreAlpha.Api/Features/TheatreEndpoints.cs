@@ -9,6 +9,7 @@ public static class TheatreEndpoints
     {
         api.MapGet("/theatres", async (TheatreDbContext db, CancellationToken ct) =>
             await db.Theatres.AsNoTracking()
+                .Where(t => t.IsActive && !t.IsDeleted)
                 .OrderBy(t => t.Name)
                 .Select(t => new { TheatreId = t.PublicId, t.Name, t.Address, t.City })
                 .ToListAsync(ct))

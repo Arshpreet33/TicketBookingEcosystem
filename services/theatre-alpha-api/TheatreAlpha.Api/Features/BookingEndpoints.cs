@@ -18,7 +18,7 @@ public static class BookingEndpoints
                 request.SeatIds.Distinct().Count() != request.SeatIds.Length)
                 return Results.BadRequest("Provide a showtime public ID and one or more distinct seat public IDs.");
 
-            var showtime = await db.Showtimes.AsNoTracking()
+            var showtime = await db.Showtimes.AsNoTracking().VisibleToClients()
                 .Where(s => s.PublicId == request.ShowtimeId && s.Screen.Theatre.PublicId == theatreId)
                 .Select(s => new { s.Id, s.PublicId, s.ScreenId, s.StartsAtUtc })
                 .SingleOrDefaultAsync(ct);
@@ -26,7 +26,8 @@ public static class BookingEndpoints
             if (showtime.StartsAtUtc <= DateTime.UtcNow) return Results.BadRequest("The showtime has already started.");
 
             var seats = await db.Seats.AsNoTracking()
-                .Where(s => s.ScreenId == showtime.ScreenId && request.SeatIds.Contains(s.PublicId))
+                .Where(s => s.ScreenId == showtime.ScreenId && s.IsActive && !s.IsDeleted &&
+                    request.SeatIds.Contains(s.PublicId))
                 .Select(s => new { s.Id, s.PublicId })
                 .ToListAsync(ct);
             if (seats.Count != request.SeatIds.Length)

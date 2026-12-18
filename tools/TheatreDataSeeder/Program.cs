@@ -42,7 +42,6 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
     private const int SharedMovies = 1900;
     private const string Marker = "TheatreSeedDates";
     private readonly string showTable = alpha ? "Showtimes" : "Screenings";
-    private readonly TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById("America/Edmonton");
     private string Q(string value) => alpha ? $"\"{value}\"" : $"[{value}]";
 
     public async Task RunAsync(DateOnly firstDay, DateOnly lastDay)
@@ -51,6 +50,12 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
             ? "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'TheatreSeedDates'"
             : "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'TheatreSeedDates'")) > 0;
         if (!exists) await InitializeAsync();
+        var timeZoneId = alpha
+            ? await ScalarAsync($"SELECT {Q("TimeZoneId")} FROM {Q("Theatres")} WHERE {Q("Id")} = 1") as string
+            : "America/Edmonton";
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            throw new InvalidOperationException("The seeded theatre must have a configured time zone.");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
 
         var completed = new HashSet<DateOnly>();
         await using (var command = connection.CreateCommand())
@@ -64,7 +69,7 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
         for (var date = firstDay; date <= lastDay; date = date.AddDays(1))
         {
             if (completed.Contains(date)) continue;
-            await SeedDayAsync(date);
+            await SeedDayAsync(date, zone);
             if (++done % 30 == 0) Console.WriteLine($"{(alpha ? "Alpha" : "Beta")}: seeded {date:yyyy-MM-dd}; {done} days added.");
         }
         Console.WriteLine($"{(alpha ? "Alpha" : "Beta")}: seed complete for {firstDay:yyyy-MM-dd} through {lastDay:yyyy-MM-dd}; {done} days added.");
@@ -140,7 +145,7 @@ internal sealed class Seeder(DbConnection connection, bool alpha)
         await transaction.CommitAsync();
     }
 
-    private async Task SeedDayAsync(DateOnly date)
+    private async Task SeedDayAsync(DateOnly date, TimeZoneInfo zone)
     {
         var table = Table(("PublicId", alpha ? typeof(Guid) : typeof(string)),
             ("ScreenId", typeof(int)), ("MovieId", typeof(int)), ("StartsAtUtc", typeof(DateTimeOffset)),

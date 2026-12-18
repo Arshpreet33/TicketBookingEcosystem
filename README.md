@@ -44,7 +44,7 @@ These are learning milestones, not a promise that every future component needs t
 
 The [bulk seeder](tools/TheatreDataSeeder/README.md) creates 200 screens, 2,000 movies and 2,000 showtimes per day **in each database**. It covers the previous five calendar years through 30 days ahead, inclusive, in Alberta time. The theatres share 1,900 fictional movies and each has 100 exclusives. Data is generated locally and is not committed to Git.
 
-The listing endpoints now return 100 results by default; use `date` (Alberta-local `yyyy-MM-dd`), `page` (1-based), and `pageSize` (1–500) to browse the dataset. Alpha scopes routes under `/api/theatres/{theatreId}`; Beta accepts `theatreId` as a query parameter. Both APIs provide `GET /api/theatres` for discovering public theatre IDs. This changes unfiltered listing behavior from returning all rows.
+The listing endpoints now return 100 results by default; use `date` (`yyyy-MM-dd` in Alpha's configured theatre time zone, or Alberta time for Beta), `page` (1-based), and `pageSize` (1–500) to browse the dataset. Alpha scopes routes under `/api/theatres/{theatreId}`; Beta accepts `theatreId` as a query parameter. Both APIs provide `GET /api/theatres` for discovering public theatre IDs. This changes unfiltered listing behavior from returning all rows.
 
 ## Original small schedule example
 
